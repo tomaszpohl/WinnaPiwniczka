@@ -136,6 +136,21 @@ h1.duzy { font-size: 30px; letter-spacing: -0.5px; min-height: 44px; padding: 12
 .nota { font-size: 24px; font-weight: 800; color: var(--zloto); }
 .pusto { margin: auto; text-align: center; font-size: 18px; }
 
+/* Szukanie i filtry */
+.szukanie { display: flex; gap: 8px; }
+#szukaj-wina { flex: 1; min-width: 0; }
+#otworz-filtry { flex: none; min-height: 52px; border: 0; border-radius: 26px; background: var(--karta); padding: 0 20px; font-size: 16px; font-weight: 600; }
+.aktywne { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 14px; color: var(--szary); }
+.aktywne .tekstowy { flex: none; font-size: 14px; }
+#bez-wynikow p { margin: 0 0 8px; overflow-wrap: anywhere; }
+#bez-wynikow .tekstowy { text-align: center; }
+.okno.filtry { background: var(--tlo); border-top: 1px solid var(--linia); max-height: 100%; overflow-y: auto; gap: 14px; padding-top: 12px; }
+.okno.filtry > * { flex: none; }
+.filtry-gora { display: flex; justify-content: space-between; align-items: center; }
+.trojki { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+/* Okno filtrów nie może wystawać poza widoczny ekran. */
+#okno-filtrow { top: var(--gora, 0px); bottom: auto; height: var(--wys, 100%); }
+
 /* Formularz */
 .alert { margin: 0; background: #4A1F1F; border-radius: 14px; padding: 10px 14px; font-size: 15px; }
 .blad { margin: 0; font-size: 14px; color: var(--blad); }
@@ -265,7 +280,7 @@ legend { padding: 0; margin-bottom: 6px; font-size: 14px; color: var(--szary); }
   font-weight: 700;
   overflow-wrap: anywhere;
 }
-#szukaj {
+#szukaj, #szukaj-wina {
   height: 52px;
   border: 1px solid var(--obrys);
   border-radius: 26px;

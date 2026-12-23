@@ -10,7 +10,7 @@
   <link rel="icon" href="ikona-192.png">
   <link rel="apple-touch-icon" href="ikona-180.png">
   <meta name="apple-mobile-web-app-title" content="Winna piwniczka">
-  <link rel="stylesheet" href="style.css?v=1.2">
+  <link rel="stylesheet" href="style.css?v=1.3">
 </head>
 <body>
 
@@ -24,9 +24,21 @@
     <div class="tresc">
       <p id="blad-bazy" class="alert" role="alert" hidden></p>
       <p id="pusto" class="pusto" hidden>Nie masz jeszcze zapisanych win.</p>
+      <div id="aktywne" class="aktywne" hidden>
+        <span id="aktywne-opis"></span>
+        <button type="button" id="aktywne-wyczysc" class="tekstowy" aria-label="Wyczyść filtry">Wyczyść</button>
+      </div>
+      <div id="bez-wynikow" class="pusto" role="status" hidden>
+        <p id="bez-wynikow-tekst"></p>
+        <button type="button" id="bez-wynikow-wyczysc" class="tekstowy"></button>
+      </div>
       <ul id="lista" class="lista"></ul>
     </div>
     <footer class="stopka z-linia">
+      <div id="szukanie" class="szukanie" hidden>
+        <input type="search" id="szukaj-wina" aria-label="Szukaj po nazwie" placeholder="Szukaj po nazwie" enterkeyhint="search" autocomplete="off">
+        <button type="button" id="otworz-filtry" aria-haspopup="dialog">Filtry</button>
+      </div>
       <button type="button" id="dodaj" class="glowny" disabled>Dodaj wino</button>
     </footer>
   </main>
@@ -196,6 +208,43 @@
     </footer>
   </section>
 
+  <div id="okno-filtrow" class="zaslona" hidden>
+    <div class="okno filtry" role="dialog" aria-modal="true" aria-labelledby="tytul-filtrow">
+      <div class="filtry-gora">
+        <h2 id="tytul-filtrow">Filtry</h2>
+        <button type="button" id="filtry-zamknij" class="tekstowy">Zamknij</button>
+      </div>
+      <fieldset id="f-ocena">
+        <legend>Ocena co najmniej</legend>
+        <div class="trojki">
+          <button type="button" class="wybor" data-wartosc="3" aria-pressed="false">3 ★</button>
+          <button type="button" class="wybor" data-wartosc="4" aria-pressed="false">4 ★</button>
+          <button type="button" class="wybor" data-wartosc="4.5" aria-pressed="false">4,5 ★</button>
+        </div>
+      </fieldset>
+      <fieldset id="f-kolor">
+        <legend>Kolor</legend>
+        <div class="pary">
+          <button type="button" class="wybor" data-wartosc="czerwone" aria-pressed="false">czerwone</button>
+          <button type="button" class="wybor" data-wartosc="białe" aria-pressed="false">białe</button>
+          <button type="button" class="wybor" data-wartosc="różowe" aria-pressed="false">różowe</button>
+          <button type="button" class="wybor" data-wartosc="inne" aria-pressed="false">inne</button>
+        </div>
+      </fieldset>
+      <fieldset id="f-rodzaj">
+        <legend>Rodzaj</legend>
+        <div class="pary">
+          <button type="button" class="wybor" data-wartosc="wytrawne" aria-pressed="false">wytrawne</button>
+          <button type="button" class="wybor" data-wartosc="półwytrawne" aria-pressed="false">półwytrawne</button>
+          <button type="button" class="wybor" data-wartosc="półsłodkie" aria-pressed="false">półsłodkie</button>
+          <button type="button" class="wybor" data-wartosc="słodkie" aria-pressed="false">słodkie</button>
+        </div>
+      </fieldset>
+      <button type="button" id="filtry-wyczysc" class="rozwin">Wyczyść filtry</button>
+      <button type="button" id="filtry-pokaz" class="glowny">Pokaż wina</button>
+    </div>
+  </div>
+
   <div id="potwierdz-wczytanie" class="zaslona" hidden>
     <div class="okno" role="dialog" aria-modal="true" aria-labelledby="tytul-wczytania">
       <h2 id="tytul-wczytania">Wczytać kopię?</h2>
@@ -224,9 +273,9 @@
     </div>
   </div>
 
-  <script src="listy.js?v=1.2"></script>
-  <script src="baza.js?v=1.2"></script>
-  <script src="kopia.js?v=1.2"></script>
-  <script src="aplikacja.js?v=1.2"></script>
+  <script src="listy.js?v=1.3"></script>
+  <script src="baza.js?v=1.3"></script>
+  <script src="kopia.js?v=1.3"></script>
+  <script src="aplikacja.js?v=1.3"></script>
 </body>
 </html>

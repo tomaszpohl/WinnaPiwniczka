@@ -15,6 +15,9 @@ let ogladany = null;      // otwarte szczegóły: { wino, zdjecie }
 let otwiera = false;
 let usuwa = false;
 let przewiniecieListy = 0;
+let karty = [];           // karty na liście: { wino, li }
+let filtry = bezFiltrow();  // włączone filtry; znikają po zamknięciu aplikacji
+let wybierane = null;     // zaznaczenia w otwartym oknie filtrów
 
 // Adresy wyszukiwarek w jednym miejscu.
 const SKLEPY = {
@@ -71,9 +74,92 @@ async function pokazListe() {
   adresyMiniatur.forEach((a) => URL.revokeObjectURL(a));
   adresyMiniatur = [];
 
-  $('lista').replaceChildren(...wina.map(karta));
+  karty = wina.map((wino) => ({ wino, li: karta(wino) }));
+  $('lista').replaceChildren(...karty.map((k) => k.li));
   $('pusto').hidden = wina.length > 0;
+  $('szukanie').hidden = wina.length === 0;
   $('dodaj').textContent = wina.length ? 'Dodaj wino' : 'Dodaj pierwsze wino';
+  // Po usunięciu ostatniego wina nic nie zostaje do filtrowania.
+  if (!wina.length) { $('szukaj-wina').value = ''; filtry = bezFiltrow(); }
+  filtruj();
+}
+
+/* ---------- szukanie i filtry (B1, B3, B4, B5) ---------- */
+
+function bezFiltrow() {
+  return { ocena: '', kolor: '', rodzaj: '' };
+}
+
+function pasuje(wino, fraza) {
+  return uprosc(wino.nazwa).includes(fraza)
+    && (!filtry.ocena || wino.ocena >= Number(filtry.ocena))
+    && (!filtry.kolor || wino.kolor === filtry.kolor)
+    && (!filtry.rodzaj || wino.rodzaj === filtry.rodzaj);
+}
+
+function filtruj() {
+  const wpisane = $('szukaj-wina').value.trim();
+  const fraza = uprosc(wpisane);
+  let widoczne = 0;
+  for (const { wino, li } of karty) {
+    li.hidden = !pasuje(wino, fraza);
+    if (!li.hidden) widoczne++;
+  }
+
+  const opis = [
+    filtry.ocena && `Ocena od ${filtry.ocena.replace('.', ',')} ★`, filtry.kolor, filtry.rodzaj,
+  ].filter(Boolean);
+  $('aktywne').hidden = !opis.length;
+  $('aktywne-opis').textContent = opis.join(' · ');
+  $('otworz-filtry').textContent = opis.length ? `Filtry (${opis.length})` : 'Filtry';
+
+  const brak = karty.length > 0 && widoczne === 0;
+  $('bez-wynikow').hidden = !brak;
+  if (!brak) return;
+  $('bez-wynikow-tekst').textContent = wpisane
+    ? `Nie znaleziono wina „${wpisane}”.`
+    : 'Żadne wino nie pasuje do filtrów.';
+  $('bez-wynikow-wyczysc').textContent = wpisane ? 'Wyczyść wyszukiwanie' : 'Wyczyść filtry';
+}
+
+function doGory() {
+  filtruj();
+  $('lista').parentElement.scrollTop = 0;
+}
+
+function wyczyscFiltry() {
+  filtry = bezFiltrow();
+  doGory();
+}
+
+function wyczyscBrak() {
+  if ($('szukaj-wina').value.trim()) $('szukaj-wina').value = '';
+  else filtry = bezFiltrow();
+  doGory();
+}
+
+function pokazZaznaczenia() {
+  for (const pole of ['ocena', 'kolor', 'rodzaj']) {
+    $('f-' + pole).querySelectorAll('.wybor').forEach((p) => {
+      p.setAttribute('aria-pressed', String(p.dataset.wartosc === wybierane[pole]));
+    });
+  }
+}
+
+function otworzFiltry() {
+  if (ekran !== 'lista' || otwiera) return;
+  document.activeElement.blur();
+  wybierane = { ...filtry };
+  pokazZaznaczenia();
+  $('okno-filtrow').hidden = false;
+  $('filtry-zamknij').focus();
+  history.pushState({ e: 'filtry' }, '');
+}
+
+// „Zamknij” i „wstecz” nie zmieniają filtrów, zmienia je tylko „Pokaż wina”.
+function zamknijFiltry() {
+  $('okno-filtrow').hidden = true;
+  wybierane = null;
 }
 
 function karta(wino) {
@@ -476,6 +562,8 @@ async function zapisz(e) {
   // Prośba do przeglądarki, żeby nie usuwała danych przy braku miejsca.
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
 
+  // Nowe wino ma być od razu widoczne na liście.
+  if (!stary) { $('szukaj-wina').value = ''; filtry = bezFiltrow(); }
   try { await pokazListe(); } catch (blad) { console.error(blad); }
   zapisuje = false;
   if (stary) {
@@ -529,6 +617,12 @@ function wrocDoEdycji() {
 window.addEventListener('popstate', (e) => {
   const cel = (e.state && e.state.e) || 'lista';
   if (kopiaWstecz(cel)) return;
+  if (wybierane) {
+    zamknijFiltry();
+    if (cel === 'lista') return;
+  }
+  // „Naprzód” nie otwiera ponownie zamkniętego okna filtrów.
+  if (cel === 'filtry') { history.back(); return; }
   if (ekran === 'wybor') {
     pokaz('form');
     pokazWybory();
@@ -681,6 +775,31 @@ async function start() {
   zbudujGwiazdki();
 
   $('dodaj').addEventListener('click', () => otworzFormularz());
+  $('szukaj-wina').addEventListener('input', doGory);
+  $('otworz-filtry').addEventListener('click', otworzFiltry);
+  const schowajFiltry = () => {
+    if (!wybierane) return;  // drugie dotknięcie nie może cofnąć dalej
+    zamknijFiltry();
+    history.back();
+  };
+  $('filtry-zamknij').addEventListener('click', schowajFiltry);
+  $('filtry-pokaz').addEventListener('click', () => {
+    if (!wybierane) return;
+    filtry = { ...wybierane };
+    doGory();
+    schowajFiltry();
+  });
+  $('filtry-wyczysc').addEventListener('click', () => { wybierane = bezFiltrow(); pokazZaznaczenia(); });
+  $('aktywne-wyczysc').addEventListener('click', wyczyscFiltry);
+  $('bez-wynikow-wyczysc').addEventListener('click', wyczyscBrak);
+  for (const pole of ['ocena', 'kolor', 'rodzaj']) {
+    $('f-' + pole).addEventListener('click', (e) => {
+      const p = e.target.closest('.wybor');
+      if (!p || !wybierane) return;
+      wybierane[pole] = wybierane[pole] === p.dataset.wartosc ? '' : p.dataset.wartosc;
+      pokazZaznaczenia();
+    });
+  }
   $('s-do-listy').addEventListener('click', () => history.back());
   $('s-edytuj').addEventListener('click', () => otworzFormularz(ogladany));
   $('s-usun').addEventListener('click', pytajOUsuniecie);

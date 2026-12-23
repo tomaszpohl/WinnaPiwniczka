@@ -285,3 +285,18 @@ legend { padding: 0; margin-bottom: 6px; font-size: 14px; color: var(--szary); }
 }
 .okno h2 { margin: 0; font-size: 22px; }
 .okno p { margin: 0; font-size: 16px; line-height: 1.45; color: var(--szary); }
+
+/* Ustawienia i kopia danych */
+.ikonowy { width: 44px; height: 44px; flex: none; display: flex; align-items: center; justify-content: center; border: 0; background: none; color: var(--zloto); }
+.kopia-tresc { justify-content: flex-end; }
+.kopia-tresc h2 { margin: 0; font-size: 18px; }
+.kopia-tresc p { margin: 0; font-size: 15px; line-height: 1.45; }
+.szary, .kopia-tresc p.szary { color: var(--szary); font-size: 14px; }
+.kopia-tresc p.alert { background: #4A1F1F; }
+.udane { background: var(--karta); border-radius: 14px; padding: 10px 14px; overflow-wrap: anywhere; }
+.stopka .obrys-zloty { min-height: 52px; border-radius: 26px; font-size: 16px; }
+.tytul-powtorki { margin: 4px 16px 12px; overflow-wrap: anywhere; }
+.roznica { background: var(--karta); border-radius: 16px; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; }
+.roznica h2 { margin: 0; font-size: 16px; }
+.wiersz { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 8px; font-size: 15px; overflow-wrap: anywhere; white-space: pre-wrap; }
+.wiersz > span:first-child { color: var(--szary); }

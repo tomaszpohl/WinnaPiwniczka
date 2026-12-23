@@ -54,6 +54,22 @@ const Baza = (() => {
   return {
     wina: () => transakcja(['wina'], 'readonly', (t) => t.objectStore('wina').getAll()),
     wlasne: () => transakcja(['wlasne'], 'readonly', (t) => t.objectStore('wlasne').getAll()),
+    zdjecia: () => transakcja(['zdjecia'], 'readonly', (t) => t.objectStore('zdjecia').getAll()),
+    // Wynik wczytania kopii: jedna transakcja, więc wszystko albo nic.
+    scal: ({ nowe, zastapione, wlasne }) => transakcja(['wina', 'zdjecia', 'wlasne'], 'readwrite', (t) => {
+      const wina = t.objectStore('wina');
+      const zdjecia = t.objectStore('zdjecia');
+      for (const { wino, zdjecie } of nowe) {
+        wina.add(wino);
+        if (zdjecie) zdjecia.put(zdjecie);
+      }
+      for (const { wino, zdjecie } of zastapione) {
+        wina.put(wino);
+        zdjecia.delete(wino.id);
+        if (zdjecie) zdjecia.put(zdjecie);
+      }
+      for (const pozycja of wlasne) t.objectStore('wlasne').add(pozycja);
+    }),
     dodajWlasna: (pozycja) => transakcja(['wlasne'], 'readwrite', (t) => { t.objectStore('wlasne').add(pozycja); }),
     dodajWino: (wino, zdjecie) => transakcja(['wina', 'zdjecia'], 'readwrite', (t) => {
       t.objectStore('wina').add(wino);

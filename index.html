@@ -6,13 +6,21 @@
   <meta name="color-scheme" content="dark">
   <meta name="theme-color" content="#1C1418">
   <title>Winna piwniczka</title>
-  <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="style.css">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="ikona-192.png">
+  <link rel="apple-touch-icon" href="ikona-180.png">
+  <meta name="apple-mobile-web-app-title" content="Winna piwniczka">
+  <link rel="stylesheet" href="style.css?v=1.1">
 </head>
 <body>
 
   <main id="ekran-lista" class="ekran">
-    <header class="naglowek"><h1 class="duzy">Winna piwniczka</h1></header>
+    <header class="naglowek">
+      <h1 class="duzy">Winna piwniczka</h1>
+      <button type="button" id="ustawienia" class="ikonowy" aria-label="Ustawienia" disabled>
+        <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
+      </button>
+    </header>
     <div class="tresc">
       <p id="blad-bazy" class="alert" role="alert" hidden></p>
       <p id="pusto" class="pusto" hidden>Nie masz jeszcze zapisanych win.</p>
@@ -127,6 +135,47 @@
     </footer>
   </section>
 
+  <section id="ekran-ustawienia" class="ekran" aria-labelledby="tytul-ustawien" hidden>
+    <header class="naglowek">
+      <h1 id="tytul-ustawien">Ustawienia</h1>
+      <button type="button" id="do-listy" class="tekstowy">Lista</button>
+    </header>
+    <div class="tresc kopia-tresc">
+      <p id="komunikat" role="status" hidden></p>
+      <h2>Kopia danych</h2>
+      <p>Wina i zdjęcia są tylko na tym telefonie. Zapisuj kopię, żeby ich nie stracić.</p>
+      <p id="ostatnia-kopia" class="szary"></p>
+      <p class="szary">Wczytanie dołącza wpisy z kopii do obecnych.</p>
+    </div>
+    <footer class="stopka">
+      <button type="button" id="zapisz-kopie" class="glowny">Zapisz kopię do pliku</button>
+      <button type="button" id="wczytaj-kopie" class="obrys-zloty">Wczytaj kopię z pliku</button>
+      <input type="file" id="plik-kopii" hidden>
+    </footer>
+  </section>
+
+  <section id="ekran-powtorka" class="ekran" aria-labelledby="tytul-powtorki" hidden>
+    <header class="naglowek">
+      <span id="licznik" class="szary"></span>
+      <button type="button" id="przerwij" class="tekstowy">Anuluj</button>
+    </header>
+    <h1 id="tytul-powtorki" class="tytul-powtorki"></h1>
+    <div id="roznice" class="tresc"></div>
+    <footer class="stopka z-linia">
+      <button type="button" id="pomin" class="glowny">Pomiń, zostaw obecny</button>
+      <button type="button" id="zastap" class="obrys-zloty">Zastąp wpisem z kopii</button>
+    </footer>
+  </section>
+
+  <div id="potwierdz-wczytanie" class="zaslona" hidden>
+    <div class="okno" role="dialog" aria-modal="true" aria-labelledby="tytul-wczytania">
+      <h2 id="tytul-wczytania">Wczytać kopię?</h2>
+      <p>Nowe wpisy z pliku zostaną dodane, a identyczne pominięte. Jeśli wpisy się różnią, zapytamy o każdy.</p>
+      <button type="button" id="wczytaj-tak" class="glowny">Wczytaj kopię</button>
+      <button type="button" id="wczytaj-nie" class="drugi">Anuluj</button>
+    </div>
+  </div>
+
   <div id="odrzuc" class="zaslona" hidden>
     <div class="okno" role="dialog" aria-modal="true" aria-labelledby="tytul-odrzuc">
       <h2 id="tytul-odrzuc">Odrzucić zmiany?</h2>
@@ -136,8 +185,9 @@
     </div>
   </div>
 
-  <script src="listy.js"></script>
-  <script src="baza.js"></script>
-  <script src="aplikacja.js"></script>
+  <script src="listy.js?v=1.1"></script>
+  <script src="baza.js?v=1.1"></script>
+  <script src="kopia.js?v=1.1"></script>
+  <script src="aplikacja.js?v=1.1"></script>
 </body>
 </html>

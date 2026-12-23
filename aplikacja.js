@@ -46,6 +46,8 @@ function pokaz(nazwa) {
   $('ekran-lista').hidden = nazwa !== 'lista';
   $('ekran-form').hidden = nazwa !== 'form';
   $('ekran-wybor').hidden = nazwa !== 'wybor';
+  $('ekran-ustawienia').hidden = nazwa !== 'ustawienia';
+  $('ekran-powtorka').hidden = nazwa !== 'powtorka';
 }
 
 /* ---------- lista win ---------- */
@@ -373,6 +375,7 @@ function wrocDoEdycji() {
 
 window.addEventListener('popstate', (e) => {
   const cel = (e.state && e.state.e) || 'lista';
+  if (kopiaWstecz(cel)) return;
   if (ekran === 'wybor') {
     pokaz('form');
     pokazWybory();
@@ -564,10 +567,15 @@ async function start() {
     dopasujWysokosc();
   }
 
+  przygotujKopie();
+  // Offline. Nowa wersja włącza się po całkowitym zamknięciu i ponownym otwarciu.
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch((blad) => console.error(blad));
+
   try {
     wlasne = await Baza.wlasne();
     await pokazListe();
     $('dodaj').disabled = false;
+    $('ustawienia').disabled = false;
   } catch (blad) {
     console.error(blad);
     $('blad-bazy').textContent = 'Nie można otworzyć zapisu na telefonie. Sprawdź, czy to nie tryb prywatny.';

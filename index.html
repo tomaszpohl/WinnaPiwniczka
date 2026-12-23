@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="pl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#1C1418">
+  <title>Winna piwniczka</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <main id="ekran-lista" class="ekran">
+    <header class="naglowek"><h1 class="duzy">Winna piwniczka</h1></header>
+    <div class="tresc">
+      <p id="blad-bazy" class="alert" role="alert" hidden></p>
+      <p id="pusto" class="pusto" hidden>Nie masz jeszcze zapisanych win.</p>
+      <ul id="lista" class="lista"></ul>
+    </div>
+    <footer class="stopka z-linia">
+      <button type="button" id="dodaj" class="glowny" disabled>Dodaj wino</button>
+    </footer>
+  </main>
+
+  <section id="ekran-form" class="ekran" aria-labelledby="tytul-form" hidden>
+    <header class="naglowek">
+      <h1 id="tytul-form">Nowe wino</h1>
+      <button type="button" id="anuluj" class="tekstowy">Anuluj</button>
+    </header>
+    <form id="form" class="tresc" novalidate autocomplete="off">
+      <p id="alert" class="alert" role="alert" hidden></p>
+
+      <div class="gora">
+        <div class="kolumna">
+          <button type="button" id="foto-przycisk" class="foto">
+            <img id="foto-podglad" alt="" hidden>
+            <span id="foto-opis">Zdjęcie etykiety<small>aparat lub galeria</small></span>
+          </button>
+          <input type="file" id="foto" accept="image/*" hidden>
+          <p id="blad-foto" class="blad" role="alert" hidden></p>
+        </div>
+        <div class="kolumna">
+          <div class="pole" id="p-nazwa">
+            <label for="nazwa">Nazwa *</label>
+            <input id="nazwa" type="text" placeholder="np. Wzgórze Lisa" aria-describedby="b-nazwa">
+          </div>
+          <p id="b-nazwa" class="blad" hidden>Wpisz nazwę wina.</p>
+          <div class="pole" id="p-data">
+            <label for="data">Data degustacji *</label>
+            <input id="data" type="date" aria-describedby="b-data">
+          </div>
+          <p id="b-data" class="blad" hidden>Wybierz datę.</p>
+        </div>
+      </div>
+
+      <div class="ocena" id="p-ocena">
+        <div class="ocena-tytul">Ocena *</div>
+        <div id="gwiazdki" class="gwiazdki" role="img" aria-label="Ocena: brak"></div>
+        <div class="ocena-przyciski">
+          <button type="button" id="mniej" class="kolko" aria-label="Ocena o pół gwiazdki mniej">−</button>
+          <output id="ocena-liczba">brak</output>
+          <button type="button" id="wiecej" class="kolko" aria-label="Ocena o pół gwiazdki więcej">+</button>
+        </div>
+        <div class="podpowiedz">Dotknij gwiazdki. Przyciski − i + zmieniają o pół.</div>
+        <p id="b-ocena" class="blad" hidden>Wybierz ocenę.</p>
+      </div>
+
+      <div class="pary" id="kupie" role="group" aria-label="Czy kupię ponownie">
+        <button type="button" class="wybor" data-wartosc="tak" aria-pressed="false">Kupię ponownie</button>
+        <button type="button" class="wybor" data-wartosc="nie" aria-pressed="false">Nie kupię</button>
+      </div>
+
+      <div class="pole">
+        <label for="notatka">Notatka</label>
+        <textarea id="notatka" rows="2" placeholder="Co zapamiętać?"></textarea>
+      </div>
+
+      <button type="button" id="wiecej-pol" class="rozwin" aria-expanded="false" aria-controls="szczegoly">Więcej szczegółów ▾</button>
+
+      <div id="szczegoly" class="szczegoly" hidden>
+        <div class="pole"><label for="producent">Producent</label><input id="producent" type="text"></div>
+        <button type="button" class="otworz" data-lista="kraj"><span><small>Kraj</small><span id="t-kraj">Wybierz</span></span><i aria-hidden="true">›</i></button>
+        <button type="button" class="otworz" data-lista="region"><span><small>Region</small><span id="t-region">Wybierz</span></span><i aria-hidden="true">›</i></button>
+        <button type="button" class="otworz" data-lista="szczep"><span><small>Szczepy (można kilka)</small><span id="t-szczep">Wybierz</span></span><i aria-hidden="true">›</i></button>
+        <div class="pole"><label for="rocznik">Rocznik</label><input id="rocznik" type="text" inputmode="numeric" placeholder="np. 2022"></div>
+        <fieldset id="kolor">
+          <legend>Kolor</legend>
+          <div class="pary">
+            <button type="button" class="wybor" data-wartosc="czerwone" aria-pressed="false">czerwone</button>
+            <button type="button" class="wybor" data-wartosc="białe" aria-pressed="false">białe</button>
+            <button type="button" class="wybor" data-wartosc="różowe" aria-pressed="false">różowe</button>
+            <button type="button" class="wybor" data-wartosc="inne" aria-pressed="false">inne</button>
+          </div>
+        </fieldset>
+        <fieldset id="rodzaj">
+          <legend>Rodzaj</legend>
+          <div class="pary">
+            <button type="button" class="wybor" data-wartosc="wytrawne" aria-pressed="false">wytrawne</button>
+            <button type="button" class="wybor" data-wartosc="półwytrawne" aria-pressed="false">półwytrawne</button>
+            <button type="button" class="wybor" data-wartosc="półsłodkie" aria-pressed="false">półsłodkie</button>
+            <button type="button" class="wybor" data-wartosc="słodkie" aria-pressed="false">słodkie</button>
+          </div>
+        </fieldset>
+        <div class="pole"><label for="cena">Cena (zł)</label><input id="cena" type="text" inputmode="decimal"></div>
+        <div class="pole"><label for="miejsce">Miejsce zakupu</label><input id="miejsce" type="text"></div>
+      </div>
+    </form>
+    <footer class="stopka">
+      <button type="submit" id="zapisz" form="form" class="glowny">Zapisz</button>
+    </footer>
+  </section>
+
+  <section id="ekran-wybor" class="ekran" aria-labelledby="tytul-wyboru" hidden>
+    <header class="naglowek">
+      <h1 id="tytul-wyboru"></h1>
+      <button type="button" id="zamknij" class="tekstowy">Anuluj</button>
+    </header>
+    <div class="tresc pozycje">
+      <div id="pozycje" class="pozycje"></div>
+      <p id="brak" class="pusto-lista" hidden>Brak wyników.</p>
+      <button type="button" id="dodaj-wlasna" class="obrys-zloty" hidden></button>
+    </div>
+    <footer class="stopka z-linia">
+      <input type="search" id="szukaj" aria-label="Szukaj na liście" placeholder="Szukaj na liście" enterkeyhint="search" autocomplete="off">
+      <button type="button" id="gotowe" class="glowny" hidden></button>
+    </footer>
+  </section>
+
+  <div id="odrzuc" class="zaslona" hidden>
+    <div class="okno" role="dialog" aria-modal="true" aria-labelledby="tytul-odrzuc">
+      <h2 id="tytul-odrzuc">Odrzucić zmiany?</h2>
+      <p>Niezapisane zmiany znikną.</p>
+      <button type="button" id="odrzuc-tak" class="glowny czerwony">Odrzuć zmiany</button>
+      <button type="button" id="odrzuc-nie" class="drugi">Wróć do edycji</button>
+    </div>
+  </div>
+
+  <script src="listy.js"></script>
+  <script src="baza.js"></script>
+  <script src="aplikacja.js"></script>
+</body>
+</html>

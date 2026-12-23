@@ -1,0 +1,287 @@
+/* Wygląd „Kciuk + Piwnica” */
+:root {
+  --tlo: #1C1418;
+  --karta: #2B1F25;
+  --tekst: #F5EEF0;
+  --szary: #C4B3B9;
+  --podpis: #A8969D;
+  --obrys: #8F7A82;
+  --linia: #3D2E35;
+  --zloto: #E8C46A;
+  --na-zlocie: #241A08;
+  --blad: #F2A29B;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { margin: 0; height: 100%; overflow: hidden; }
+body {
+  background: var(--tlo);
+  color: var(--tekst);
+  font-family: system-ui, sans-serif;
+  -webkit-text-size-adjust: 100%;
+}
+button, input, textarea { font-family: inherit; color: inherit; }
+button { cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+button:disabled { opacity: .5; cursor: default; }
+:focus-visible { outline: 3px solid var(--zloto); outline-offset: 2px; }
+input::placeholder, textarea::placeholder { color: var(--podpis); }
+
+/* Ekran: nagłówek, przewijana treść, przyciski na dole.
+   --wys i --gora ustawia aplikacja, gdy otwiera się klawiatura. */
+.ekran {
+  position: fixed;
+  top: var(--gora, 0px);
+  left: 0;
+  right: 0;
+  margin: 0 auto;
+  max-width: 560px;
+  height: var(--wys, 100%);
+  display: flex;
+  flex-direction: column;
+}
+.naglowek {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: calc(12px + env(safe-area-inset-top)) 16px 4px;
+}
+h1 { margin: 0; font-size: 24px; font-weight: 800; }
+h1.duzy { font-size: 30px; letter-spacing: -0.5px; min-height: 44px; padding: 12px 0 8px; }
+.tresc {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  margin: 0;
+  padding: 4px 16px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.tresc > * { flex: none; }
+.stopka {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 16px calc(20px + env(safe-area-inset-bottom));
+}
+.stopka.z-linia { border-top: 1px solid var(--linia); }
+
+/* Przyciski */
+.glowny {
+  min-height: 60px;
+  border: 0;
+  border-radius: 30px;
+  background: var(--zloto);
+  color: var(--na-zlocie);
+  font-size: 18px;
+  font-weight: 700;
+}
+.glowny.czerwony { background: var(--blad); }
+.drugi {
+  min-height: 52px;
+  border: 1px solid var(--obrys);
+  border-radius: 26px;
+  background: none;
+  font-size: 16px;
+}
+.tekstowy {
+  min-height: 44px;
+  min-width: 44px;
+  border: 0;
+  background: none;
+  color: var(--zloto);
+  font-size: 16px;
+  font-weight: 600;
+  text-align: right;
+}
+
+/* Lista win */
+.lista { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.wino {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  background: var(--karta);
+  border-radius: 20px;
+  padding: 12px;
+}
+.miniatura { width: 60px; height: 76px; flex: none; object-fit: cover; }
+.bez-zdjecia {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  border: 1px dashed var(--obrys);
+  color: var(--szary);
+  font-size: 12px;
+}
+.opis { display: flex; flex-direction: column; gap: 4px; flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.opis b { font-size: 18px; }
+.opis .rocznik { font-size: 14px; color: var(--szary); }
+.plakietka {
+  align-self: flex-start;
+  background: #4A3A18;
+  border-radius: 8px;
+  padding: 2px 8px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.nota { font-size: 24px; font-weight: 800; color: var(--zloto); }
+.pusto { margin: auto; text-align: center; font-size: 18px; }
+
+/* Formularz */
+.alert { margin: 0; background: #4A1F1F; border-radius: 14px; padding: 10px 14px; font-size: 15px; }
+.blad { margin: 0; font-size: 14px; color: var(--blad); }
+.gora { display: grid; grid-template-columns: 104px minmax(0, 1fr); gap: 10px; align-items: start; }
+.kolumna { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.foto {
+  position: relative;
+  overflow: hidden;
+  width: 100%;
+  height: 140px;
+  padding: 4px;
+  border: 2px dashed var(--zloto);
+  border-radius: 16px;
+  background: var(--tlo);
+  color: var(--zloto);
+  font-size: 15px;
+  font-weight: 600;
+}
+.foto small { display: block; font-size: 13px; font-weight: 400; }
+.foto img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.foto.ma-zdjecie span {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 6px 2px;
+  background: rgba(28, 20, 24, .85);
+  font-size: 13px;
+}
+.pole {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  background: var(--karta);
+  border: 2px solid transparent;
+  border-radius: 16px;
+  padding: 6px 14px;
+}
+.pole:focus-within { border-color: var(--zloto); }
+.pole.zle { border-color: var(--blad); }
+.pole label { font-size: 13px; color: var(--szary); }
+.pole input, .pole textarea {
+  width: 100%;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  font-size: 17px;
+  padding: 0;
+}
+.pole input { height: 32px; }
+.pole textarea { resize: none; }
+input[type="date"] { -webkit-appearance: none; appearance: none; text-align: left; }
+input[type="date"]::-webkit-date-and-time-value { text-align: left; }
+
+.ocena { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 6px 0; }
+.ocena-tytul { font-size: 15px; font-weight: 700; }
+.gwiazdki { display: flex; justify-content: center; width: 100%; }
+.gwiazdka { position: relative; width: min(62px, 20%); aspect-ratio: 1; cursor: pointer; touch-action: manipulation; }
+.gwiazdka svg { position: absolute; left: 0; top: 0; height: 100%; aspect-ratio: 1; padding: 3px; }
+.gwiazdka .kontur { fill: none; stroke: var(--szary); stroke-width: 1.5; }
+.gwiazdka .pelna { position: absolute; left: 0; top: 0; bottom: 0; width: 0; overflow: hidden; }
+.gwiazdka .pelna svg { fill: var(--zloto); stroke: var(--zloto); stroke-width: 1.5; }
+.ocena-przyciski { display: flex; align-items: center; gap: 24px; }
+.ocena-przyciski output { font-size: 20px; min-width: 44px; text-align: center; }
+.kolko { width: 52px; height: 52px; border: 1px solid var(--obrys); border-radius: 26px; background: var(--tlo); font-size: 26px; }
+.podpowiedz { font-size: 13px; color: var(--szary); text-align: center; }
+
+.pary { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.wybor {
+  min-height: 48px;
+  border: 2px solid var(--karta);
+  border-radius: 24px;
+  background: var(--karta);
+  font-size: 15px;
+  font-weight: 600;
+}
+.wybor[aria-pressed="true"] { border-color: var(--zloto); background: var(--zloto); color: var(--na-zlocie); }
+.rozwin { min-height: 44px; border: 0; background: none; color: var(--zloto); font-size: 16px; font-weight: 600; }
+.szczegoly { display: flex; flex-direction: column; gap: 10px; }
+fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+legend { padding: 0; margin-bottom: 6px; font-size: 14px; color: var(--szary); }
+.otworz {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 56px;
+  border: 0;
+  border-radius: 16px;
+  background: var(--karta);
+  padding: 6px 14px;
+  text-align: left;
+  font-size: 17px;
+}
+.otworz > span { display: flex; flex-direction: column; gap: 4px; min-width: 0; overflow-wrap: anywhere; }
+.otworz small { font-size: 13px; color: var(--szary); }
+.otworz i { font-style: normal; color: var(--zloto); font-size: 22px; }
+
+/* Wybór z listy */
+.pozycje, #pozycje { display: flex; flex-direction: column; gap: 6px; }
+.pozycja {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 52px;
+  border: 0;
+  border-radius: 16px;
+  background: var(--karta);
+  padding: 6px 16px;
+  text-align: left;
+  font-size: 17px;
+  font-weight: 600;
+}
+.pozycja small { display: block; font-size: 13px; font-weight: 400; }
+.pozycja[aria-pressed="true"] { background: var(--zloto); color: var(--na-zlocie); }
+.pusto-lista { margin: 0; padding: 24px 0; text-align: center; color: var(--szary); }
+.obrys-zloty {
+  min-height: 56px;
+  border: 2px solid var(--zloto);
+  border-radius: 28px;
+  background: none;
+  color: var(--zloto);
+  font-size: 17px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+#szukaj {
+  height: 52px;
+  border: 1px solid var(--obrys);
+  border-radius: 26px;
+  padding: 0 18px;
+  font-size: 16px;
+  background: var(--karta);
+}
+
+/* Okno „Odrzucić zmiany?” */
+.zaslona { position: fixed; inset: 0; background: #0B0709; display: flex; flex-direction: column; justify-content: flex-end; }
+.okno {
+  width: 100%;
+  max-width: 560px;
+  margin: 0 auto;
+  background: var(--karta);
+  border-radius: 24px 24px 0 0;
+  padding: 24px 16px calc(20px + env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.okno h2 { margin: 0; font-size: 22px; }
+.okno p { margin: 0; font-size: 16px; line-height: 1.45; color: var(--szary); }

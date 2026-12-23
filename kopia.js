@@ -4,7 +4,8 @@
 
 const Kopia = (() => {
   const APLIKACJA = 'winna-piwniczka';
-  const FORMAT = 1;
+  // Format 2 ma listę „Chcę spróbować”. Bez listy zapisujemy 1, który czyta też wersja 1.3.
+  const FORMAT = 2;
 
   function doBase64(bufor) {
     const b = new Uint8Array(bufor);
@@ -21,18 +22,21 @@ const Kopia = (() => {
   }
 
   async function utworz() {
-    const [wlasne, wina, zdjecia] = await Promise.all([Baza.wlasne(), Baza.wina(), Baza.zdjecia()]);
+    const [wlasne, wina, zdjecia, chce] = await Promise.all([Baza.wlasne(), Baza.wina(), Baza.zdjecia(), Baza.chce()]);
     const linie = [];
     const linia = (rekord, dane) => linie.push(JSON.stringify({ rekord, dane }) + '\n');
 
-    linia('naglowek', { aplikacja: APLIKACJA, format: FORMAT, utworzono: new Date().toISOString() });
+    linia('naglowek', { aplikacja: APLIKACJA, format: chce.length ? FORMAT : 1, utworzono: new Date().toISOString() });
     wlasne.forEach((w) => linia('wlasna', w));
     wina.forEach((w) => linia('wino', {
       ...w,
       miniatura: w.miniatura && { typ: w.miniatura.typ, dane: doBase64(w.miniatura.dane) },
     }));
     zdjecia.forEach((z) => linia('zdjecie', { ...z, dane: doBase64(z.dane) }));
-    linia('koniec', { wlasne: wlasne.length, wina: wina.length, zdjecia: zdjecia.length });
+    chce.forEach((p) => linia('chce', p));
+    const ile = { wlasne: wlasne.length, wina: wina.length, zdjecia: zdjecia.length };
+    if (chce.length) ile.chce = chce.length;
+    linia('koniec', ile);
 
     return new File(linie, `winna-piwniczka-kopia-${dzisiaj()}.txt`, { type: 'text/plain' });
   }
@@ -80,7 +84,8 @@ const Kopia = (() => {
     const wina = new Map();
     const zdjecia = new Map();
     const wlasne = new Map();
-    const ile = { wina: 0, zdjecia: 0, wlasne: 0 };
+    const chce = new Map();
+    const ile = { wina: 0, zdjecia: 0, wlasne: 0, chce: 0 };
     let naglowek = false;
     let koniec = null;
 
@@ -92,7 +97,7 @@ const Kopia = (() => {
         wymagaj(dane && typeof dane === 'object');
         if (!naglowek) {
           wymagaj(rekord === 'naglowek' && dane.aplikacja === APLIKACJA);
-          wymagaj(dane.format === FORMAT, 'Ta kopia pochodzi z innej wersji aplikacji. Zaktualizuj aplikację.');
+          wymagaj(dane.format === 1 || dane.format === FORMAT, 'Ta kopia pochodzi z innej wersji aplikacji. Zaktualizuj aplikację.');
           naglowek = true;
         } else if (rekord === 'wino') {
           ile.wina++;
@@ -104,6 +109,10 @@ const Kopia = (() => {
           ile.wlasne++;
           wymagaj(typeof dane.id === 'string' && ['kraj', 'region', 'szczep'].includes(dane.typ) && napis(dane.nazwa));
           wlasne.set(dane.id, { ...dane, kraj: napis(dane.kraj) });
+        } else if (rekord === 'chce') {
+          ile.chce++;
+          wymagaj(typeof dane.id === 'string' && dane.id && napis(dane.nazwa).trim() && typeof dane.utworzono === 'string');
+          chce.set(dane.id, { id: dane.id, nazwa: dane.nazwa, notatka: napis(dane.notatka), utworzono: dane.utworzono });
         } else if (rekord === 'koniec') {
           koniec = dane;
         } else {
@@ -116,14 +125,14 @@ const Kopia = (() => {
       wymagaj(false);
     }
 
-    wymagaj(koniec && ['wina', 'zdjecia', 'wlasne'].every((k) => koniec[k] === ile[k]), 'Plik kopii jest niepełny albo uszkodzony.');
+    wymagaj(koniec && ['wina', 'zdjecia', 'wlasne', 'chce'].every((k) => (koniec[k] || 0) === ile[k]), 'Plik kopii jest niepełny albo uszkodzony.');
 
     const wpisy = [...wina.values()].map((wino) => {
       const zdjecie = wino.zdjecieId ? zdjecia.get(wino.zdjecieId) : null;
       wymagaj(zdjecie !== undefined, 'W kopii brakuje zdjęcia. Plik jest uszkodzony.');
       return { wino, zdjecie };
     });
-    return { wpisy, wlasne: [...wlasne.values()] };
+    return { wpisy, wlasne: [...wlasne.values()], chce: [...chce.values()] };
   }
 
   /* ---------- porównanie ---------- */
@@ -148,11 +157,14 @@ const Kopia = (() => {
 
   // Dzieli zawartość kopii na: nowe, identyczne i różniące się.
   async function porownaj(kopia) {
-    const [wina, zdjecia, wlasne] = await Promise.all([Baza.wina(), Baza.zdjecia(), Baza.wlasne()]);
+    const [wina, zdjecia, wlasne, chce] = await Promise.all([Baza.wina(), Baza.zdjecia(), Baza.wlasne(), Baza.chce()]);
     const obecneZdjecia = new Map(zdjecia.map((z) => [z.id, z]));
     const obecne = new Map(wina.map((w) => [w.id, { wino: w, zdjecie: w.zdjecieId ? obecneZdjecia.get(w.zdjecieId) : null }]));
 
-    const wynik = { nowe: [], rozne: [], pominiete: 0, wlasne: [] };
+    const wynik = { nowe: [], rozne: [], pominiete: 0, wlasne: [], chce: [] };
+    // Pozycji z listy nie da się edytować, więc ten sam numer to ta sama pozycja.
+    const naLiscie = new Set(chce.map((p) => p.id));
+    wynik.chce = kopia.chce.filter((p) => !naLiscie.has(p.id));
     for (const wpis of kopia.wpisy) {
       const stary = obecne.get(wpis.wino.id);
       if (!stary) { wynik.nowe.push(wpis); continue; }
@@ -353,11 +365,13 @@ async function wczytajZPliku() {
       komunikatKopii('Zapisuję…');
     }
 
-    await Baza.scal({ nowe: wynik.nowe, zastapione, wlasne: wynik.wlasne });
+    await Baza.scal({ nowe: wynik.nowe, zastapione, wlasne: wynik.wlasne, chce: wynik.chce });
     if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
     wlasne = await Baza.wlasne();
     await pokazListe();
-    komunikatKopii(`Wczytano kopię. Dodane: ${wynik.nowe.length}. Zastąpione: ${zastapione.length}. Pominięte: ${pominiete}.`);
+    await pokazChce();
+    const naListe = wynik.chce.length ? ` Na listę „Chcę spróbować”: ${wynik.chce.length}.` : '';
+    komunikatKopii(`Wczytano kopię. Dodane: ${wynik.nowe.length}. Zastąpione: ${zastapione.length}. Pominięte: ${pominiete}.${naListe}`);
   } catch (blad) {
     console.error(blad);
     const powod = blad instanceof Kopia.ZlyPlik ? blad.message

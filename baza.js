@@ -5,7 +5,7 @@
 
 const Baza = (() => {
   const NAZWA = 'winna-piwniczka';
-  const WERSJA = 1;
+  const WERSJA = 2;
   let polaczenie = null;
 
   function otworz() {
@@ -19,6 +19,7 @@ const Baza = (() => {
           db.createObjectStore('zdjecia', { keyPath: 'id' });  // zdjęcia etykiet
           db.createObjectStore('wlasne', { keyPath: 'id' });   // własne kraje, regiony, szczepy
         }
+        if (e.oldVersion < 2) db.createObjectStore('chce', { keyPath: 'id' });  // lista „Chcę spróbować”
       };
       prosba.onsuccess = () => {
         const db = prosba.result;
@@ -55,6 +56,9 @@ const Baza = (() => {
     wina: () => transakcja(['wina'], 'readonly', (t) => t.objectStore('wina').getAll()),
     wlasne: () => transakcja(['wlasne'], 'readonly', (t) => t.objectStore('wlasne').getAll()),
     zdjecia: () => transakcja(['zdjecia'], 'readonly', (t) => t.objectStore('zdjecia').getAll()),
+    chce: () => transakcja(['chce'], 'readonly', (t) => t.objectStore('chce').getAll()),
+    dodajChce: (pozycja) => transakcja(['chce'], 'readwrite', (t) => { t.objectStore('chce').add(pozycja); }),
+    usunChce: (id) => transakcja(['chce'], 'readwrite', (t) => { t.objectStore('chce').delete(id); }),
     wino: (id) => transakcja(['wina'], 'readonly', (t) => t.objectStore('wina').get(id)),
     zdjecie: (id) => transakcja(['zdjecia'], 'readonly', (t) => t.objectStore('zdjecia').get(id)),
     // zdjecie = null oznacza: zdjęcie bez zmian.
@@ -70,7 +74,7 @@ const Baza = (() => {
       if (wino.zdjecieId) t.objectStore('zdjecia').delete(wino.zdjecieId);
     }),
     // Wynik wczytania kopii: jedna transakcja, więc wszystko albo nic.
-    scal: ({ nowe, zastapione, wlasne }) => transakcja(['wina', 'zdjecia', 'wlasne'], 'readwrite', (t) => {
+    scal: ({ nowe, zastapione, wlasne, chce }) => transakcja(['wina', 'zdjecia', 'wlasne', 'chce'], 'readwrite', (t) => {
       const wina = t.objectStore('wina');
       const zdjecia = t.objectStore('zdjecia');
       for (const { wino, zdjecie } of nowe) {
@@ -83,11 +87,14 @@ const Baza = (() => {
         if (zdjecie) zdjecia.put(zdjecie);
       }
       for (const pozycja of wlasne) t.objectStore('wlasne').add(pozycja);
+      for (const pozycja of chce) t.objectStore('chce').add(pozycja);
     }),
     dodajWlasna: (pozycja) => transakcja(['wlasne'], 'readwrite', (t) => { t.objectStore('wlasne').add(pozycja); }),
-    dodajWino: (wino, zdjecie) => transakcja(['wina', 'zdjecia'], 'readwrite', (t) => {
+    // chceId: pozycja z „Chcę spróbować”, która znika razem z zapisem wina.
+    dodajWino: (wino, zdjecie, chceId) => transakcja(['wina', 'zdjecia', 'chce'], 'readwrite', (t) => {
       t.objectStore('wina').add(wino);
       if (zdjecie) t.objectStore('zdjecia').add(zdjecie);
+      if (chceId) t.objectStore('chce').delete(chceId);
     }),
   };
 })();

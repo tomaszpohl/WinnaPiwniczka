@@ -10,7 +10,7 @@
   <link rel="icon" href="ikona-192.png">
   <link rel="apple-touch-icon" href="ikona-180.png">
   <meta name="apple-mobile-web-app-title" content="Winna piwniczka">
-  <link rel="stylesheet" href="style.css?v=1.3">
+  <link rel="stylesheet" href="style.css?v=1.4">
 </head>
 <body>
 
@@ -21,7 +21,7 @@
         <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
       </button>
     </header>
-    <div class="tresc">
+    <div id="widok-wina" class="tresc">
       <p id="blad-bazy" class="alert" role="alert" hidden></p>
       <p id="pusto" class="pusto" hidden>Nie masz jeszcze zapisanych win.</p>
       <div id="aktywne" class="aktywne" hidden>
@@ -34,12 +34,21 @@
       </div>
       <ul id="lista" class="lista"></ul>
     </div>
+    <div id="widok-chce" class="tresc" hidden>
+      <p id="chce-pusto" class="pusto" hidden>Lista jest pusta.</p>
+      <ul id="chce-lista" class="lista"></ul>
+    </div>
     <footer class="stopka z-linia">
+      <nav class="zakladki" aria-label="Listy">
+        <button type="button" id="z-wina" aria-current="page" disabled>Moje wina</button>
+        <button type="button" id="z-chce" disabled>Chcę spróbować</button>
+      </nav>
       <div id="szukanie" class="szukanie" hidden>
         <input type="search" id="szukaj-wina" aria-label="Szukaj po nazwie" placeholder="Szukaj po nazwie" enterkeyhint="search" autocomplete="off">
         <button type="button" id="otworz-filtry" aria-haspopup="dialog">Filtry</button>
       </div>
       <button type="button" id="dodaj" class="glowny" disabled>Dodaj wino</button>
+      <button type="button" id="chce-dodaj" class="glowny" disabled hidden>Dodaj do listy</button>
     </footer>
   </main>
 
@@ -79,6 +88,7 @@
     </header>
     <form id="form" class="tresc" novalidate autocomplete="off">
       <p id="alert" class="alert" role="alert" hidden></p>
+      <p id="z-listy" class="z-listy" hidden>Nazwa i notatka przeniesione z listy. Po zapisaniu wino zniknie z „Chcę spróbować”. Po „Anuluj” zostanie na liście.</p>
 
       <div class="gora">
         <div class="kolumna">
@@ -157,6 +167,28 @@
     </form>
     <footer class="stopka">
       <button type="submit" id="zapisz" form="form" class="glowny">Zapisz</button>
+    </footer>
+  </section>
+
+  <section id="ekran-chce-dodaj" class="ekran" aria-labelledby="tytul-chce" hidden>
+    <header class="naglowek">
+      <h1 id="tytul-chce">Chcę spróbować</h1>
+      <button type="button" id="chce-anuluj" class="tekstowy">Anuluj</button>
+    </header>
+    <form id="chce-form" class="tresc na-dole" novalidate autocomplete="off">
+      <p id="chce-alert" class="alert" role="alert" hidden></p>
+      <div class="pole" id="chce-p-nazwa">
+        <label for="chce-nazwa">Nazwa *</label>
+        <input id="chce-nazwa" type="text" aria-describedby="chce-b-nazwa">
+      </div>
+      <p id="chce-b-nazwa" class="blad" hidden>Wpisz nazwę wina.</p>
+      <div class="pole">
+        <label for="chce-notatka">Notatka</label>
+        <textarea id="chce-notatka" rows="2"></textarea>
+      </div>
+    </form>
+    <footer class="stopka">
+      <button type="submit" id="chce-zapisz" form="chce-form" class="glowny">Zapisz</button>
     </footer>
   </section>
 
@@ -264,6 +296,16 @@
     </div>
   </div>
 
+  <div id="potwierdz-chce" class="zaslona" hidden>
+    <div class="okno" role="dialog" aria-modal="true" aria-labelledby="tytul-usun-chce">
+      <h2 id="tytul-usun-chce"></h2>
+      <p>Pozycja i notatka znikną. Tego nie da się cofnąć.</p>
+      <p id="blad-usun-chce" class="blad" role="alert" hidden>Nie udało się usunąć. Spróbuj jeszcze raz.</p>
+      <button type="button" id="chce-usun-tak" class="glowny czerwony">Usuń z listy</button>
+      <button type="button" id="chce-usun-nie" class="drugi">Anuluj</button>
+    </div>
+  </div>
+
   <div id="odrzuc" class="zaslona" hidden>
     <div class="okno" role="dialog" aria-modal="true" aria-labelledby="tytul-odrzuc">
       <h2 id="tytul-odrzuc">Odrzucić zmiany?</h2>
@@ -273,9 +315,10 @@
     </div>
   </div>
 
-  <script src="listy.js?v=1.3"></script>
-  <script src="baza.js?v=1.3"></script>
-  <script src="kopia.js?v=1.3"></script>
-  <script src="aplikacja.js?v=1.3"></script>
+  <script src="listy.js?v=1.4"></script>
+  <script src="baza.js?v=1.4"></script>
+  <script src="kopia.js?v=1.4"></script>
+  <script src="chce.js?v=1.4"></script>
+  <script src="aplikacja.js?v=1.4"></script>
 </body>
 </html>

@@ -338,3 +338,16 @@ legend { padding: 0; margin-bottom: 6px; font-size: 14px; color: var(--szary); }
 .usun { min-height: 44px; border: 0; background: none; color: var(--zloto); font-size: 16px; text-decoration: underline; }
 .odnosnik { display: flex; align-items: center; justify-content: center; text-align: center; text-decoration: none; }
 a.obrys-zloty { min-height: 52px; border-radius: 26px; font-size: 16px; }
+
+/* Zakładki i lista „Chcę spróbować” (D1–D4) */
+.zakladki { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; background: var(--karta); border-radius: 26px; padding: 4px; }
+.zakladki button { min-height: 44px; border: 0; border-radius: 22px; background: none; font-size: 16px; }
+.zakladki button[aria-current] { background: var(--zloto); color: var(--na-zlocie); font-weight: 600; }
+.chce { background: var(--karta); border-radius: 20px; padding: 14px; display: flex; flex-direction: column; gap: 10px; overflow-wrap: anywhere; }
+.chce b { display: block; font-size: 18px; }
+.chce span { display: block; font-size: 14px; color: var(--szary); white-space: pre-wrap; }
+.chce-przyciski { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 8px; }
+.chce-przyciski button { min-height: 48px; border: 1px solid var(--obrys); border-radius: 24px; background: none; font-size: 16px; font-weight: 700; }
+.chce-przyciski button:first-child { border-color: var(--zloto); background: var(--zloto); color: var(--na-zlocie); }
+.na-dole::before { content: ""; margin-top: auto; }
+.z-listy { margin: 0; font-size: 14px; color: var(--szary); }

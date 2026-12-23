@@ -63,6 +63,7 @@ function pokaz(nazwa) {
   $('ekran-wybor').hidden = nazwa !== 'wybor';
   $('ekran-ustawienia').hidden = nazwa !== 'ustawienia';
   $('ekran-powtorka').hidden = nazwa !== 'powtorka';
+  $('ekran-chce-dodaj').hidden = nazwa !== 'chce-dodaj';
 }
 
 /* ---------- lista win ---------- */
@@ -77,7 +78,7 @@ async function pokazListe() {
   karty = wina.map((wino) => ({ wino, li: karta(wino) }));
   $('lista').replaceChildren(...karty.map((k) => k.li));
   $('pusto').hidden = wina.length > 0;
-  $('szukanie').hidden = wina.length === 0;
+  $('szukanie').hidden = zakladka !== 'wina' || wina.length === 0;
   $('dodaj').textContent = wina.length ? 'Dodaj wino' : 'Dodaj pierwsze wino';
   // Po usunięciu ostatniego wina nic nie zostaje do filtrowania.
   if (!wina.length) { $('szukaj-wina').value = ''; filtry = bezFiltrow(); }
@@ -303,8 +304,8 @@ async function usun() {
 
 /* ---------- formularz ---------- */
 
-// Bez argumentu: nowe wino. Z argumentem { wino, zdjecie }: edycja.
-function otworzFormularz(edytowany) {
+// Bez argumentów: nowe wino. { wino, zdjecie }: edycja. zListy: „Spróbowałem”.
+function otworzFormularz(edytowany, zListy) {
   const w = edytowany && edytowany.wino;
   wpis = {
     id: w ? w.id : nowyNumer(), oryginal: w || null,
@@ -313,10 +314,16 @@ function otworzFormularz(edytowany) {
     kolor: (w && w.kolor) || '', rodzaj: (w && w.rodzaj) || '',
     zdjecie: edytowany ? edytowany.zdjecie : null, miniatura: w ? w.miniatura : null,
     noweZdjecie: 0, numerZdjecia: 0, czytaZdjecie: false,
+    chceId: zListy ? zListy.id : null,
   };
   $('form').reset();
   if (w) for (const p of POLA_TEKSTOWE) $(p).value = w[p] || '';
   else $('data').value = dzisiaj();
+  if (zListy) {
+    $('nazwa').value = zListy.nazwa;
+    $('notatka').value = zListy.notatka;
+  }
+  $('z-listy').hidden = !zListy;
   wpis.stanPoczatkowy = stan();
 
   $('tytul-form').textContent = w ? 'Edycja wpisu' : 'Nowe wino';
@@ -546,7 +553,7 @@ async function zapisz(e) {
 
   try {
     if (stary) await Baza.zmienWino(wino, zdjecie, stary.zdjecieId);
-    else await Baza.dodajWino(wino, zdjecie);
+    else await Baza.dodajWino(wino, zdjecie, wpis.chceId);
   } catch (blad) {
     console.error(blad);
     zapisuje = false;
@@ -565,6 +572,12 @@ async function zapisz(e) {
   // Nowe wino ma być od razu widoczne na liście.
   if (!stary) { $('szukaj-wina').value = ''; filtry = bezFiltrow(); }
   try { await pokazListe(); } catch (blad) { console.error(blad); }
+  if (wpis.chceId) {
+    try { await pokazChce(); } catch (blad) { console.error(blad); }
+    zapisuje = false;
+    pokazZapisaneZListy(wino, zdjecie);
+    return;
+  }
   zapisuje = false;
   if (stary) {
     ogladany = { wino, zdjecie: zdjecie || ogladany.zdjecie };
@@ -572,6 +585,21 @@ async function zapisz(e) {
   }
   zamknijFormularz();
   if (!stary) $('lista').parentElement.scrollTop = 0;
+}
+
+// Po „Spróbowałem” pokazujemy szczegóły nowego wpisu (D3), a „Lista” wraca do „Moich win”.
+function pokazZapisaneZListy(wino, zdjecie) {
+  $('odrzuc').hidden = true;
+  wpis = null;
+  ustawZakladke('wina');
+  ogladany = { wino, zdjecie };
+  przewiniecieListy = 0;
+  pokazSzczegoly();
+  pokaz('szczegoly');
+  $('s-tresc').scrollTop = 0;
+  if (pozaFormularzem) history.pushState({ e: 'szczegoly' }, '');
+  else history.replaceState({ e: 'szczegoly' }, '');
+  pozaFormularzem = false;
 }
 
 /* ---------- wychodzenie i przycisk „wstecz” ---------- */
@@ -617,6 +645,7 @@ function wrocDoEdycji() {
 window.addEventListener('popstate', (e) => {
   const cel = (e.state && e.state.e) || 'lista';
   if (kopiaWstecz(cel)) return;
+  if (chceWstecz(cel)) return;
   if (wybierane) {
     zamknijFiltry();
     if (cel === 'lista') return;
@@ -646,7 +675,7 @@ window.addEventListener('popstate', (e) => {
 
 // Odświeżenie lub zamknięcie karty z niezapisanym wpisem.
 window.addEventListener('beforeunload', (e) => {
-  if (wpis && wypelniony()) { e.preventDefault(); e.returnValue = ''; }
+  if ((wpis && wypelniony()) || chceWypelnione()) { e.preventDefault(); e.returnValue = ''; }
 });
 
 /* ---------- listy: kraj, region, szczepy ---------- */
@@ -807,8 +836,9 @@ async function start() {
   $('usun-nie').addEventListener('click', () => { $('potwierdz-usuniecie').hidden = true; });
   $('anuluj').addEventListener('click', anuluj);
   $('form').addEventListener('submit', zapisz);
-  $('odrzuc-tak').addEventListener('click', zamknijFormularz);
-  $('odrzuc-nie').addEventListener('click', wrocDoEdycji);
+  // To samo pytanie „Odrzucić zmiany?” dla wpisu i dla nowej pozycji na liście.
+  $('odrzuc-tak').addEventListener('click', () => (ekran === 'chce-dodaj' ? zamknijDodawanieChce() : zamknijFormularz()));
+  $('odrzuc-nie').addEventListener('click', () => (ekran === 'chce-dodaj' ? ($('odrzuc').hidden = true) : wrocDoEdycji()));
 
   $('foto-przycisk').addEventListener('click', () => $('foto').click());
   $('foto').addEventListener('change', wybranoZdjecie);
@@ -853,13 +883,15 @@ async function start() {
   }
 
   przygotujKopie();
+  przygotujChce();
   // Offline. Nowa wersja włącza się po całkowitym zamknięciu i ponownym otwarciu.
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch((blad) => console.error(blad));
 
   try {
     wlasne = await Baza.wlasne();
     await pokazListe();
-    $('dodaj').disabled = false;
+    await pokazChce();
+    for (const id of ['dodaj', 'z-wina', 'z-chce', 'chce-dodaj']) $(id).disabled = false;
     $('ustawienia').disabled = false;
   } catch (blad) {
     console.error(blad);

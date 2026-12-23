@@ -10,7 +10,7 @@
   <link rel="icon" href="ikona-192.png">
   <link rel="apple-touch-icon" href="ikona-180.png">
   <meta name="apple-mobile-web-app-title" content="Winna piwniczka">
-  <link rel="stylesheet" href="style.css?v=1.1">
+  <link rel="stylesheet" href="style.css?v=1.2">
 </head>
 <body>
 
@@ -30,6 +30,35 @@
       <button type="button" id="dodaj" class="glowny" disabled>Dodaj wino</button>
     </footer>
   </main>
+
+  <section id="ekran-szczegoly" class="ekran" aria-labelledby="s-nazwa" hidden>
+    <header class="naglowek">
+      <button type="button" id="s-do-listy" class="tekstowy do-lewej">Lista</button>
+      <button type="button" id="s-edytuj" class="tekstowy">Edytuj</button>
+    </header>
+    <div id="s-tresc" class="tresc">
+      <div class="s-gora">
+        <img id="s-foto" class="s-foto" alt="" hidden>
+        <span id="s-bez-zdjecia" class="s-foto bez-zdjecia" hidden>brak zdjęcia</span>
+        <div class="s-opis">
+          <h1 id="s-nazwa"></h1>
+          <div class="s-nota">
+            <span id="s-gwiazdki" class="s-gwiazdki" role="img">☆☆☆☆☆<span id="s-pelne">★★★★★</span></span>
+            <b id="s-ocena" aria-hidden="true"></b>
+          </div>
+          <span id="s-kupie" class="plakietka" hidden>Kupię ponownie</span>
+        </div>
+      </div>
+      <p id="s-notatka" class="s-notatka" hidden></p>
+      <dl id="s-pola" class="s-pola"></dl>
+      <button type="button" id="s-usun" class="usun">Usuń wpis</button>
+    </div>
+    <footer class="stopka z-linia">
+      <a id="s-google" class="glowny odnosnik" target="_blank" rel="noopener noreferrer">Szukaj w Google</a>
+      <a id="s-ws" class="obrys-zloty odnosnik" target="_blank" rel="noopener noreferrer">Szukaj w Wine-Searcher</a>
+      <div class="podpowiedz">Otwiera przeglądarkę. Wymaga internetu.</div>
+    </footer>
+  </section>
 
   <section id="ekran-form" class="ekran" aria-labelledby="tytul-form" hidden>
     <header class="naglowek">
@@ -176,6 +205,16 @@
     </div>
   </div>
 
+  <div id="potwierdz-usuniecie" class="zaslona" hidden>
+    <div class="okno" role="dialog" aria-modal="true" aria-labelledby="tytul-usuwania">
+      <h2 id="tytul-usuwania"></h2>
+      <p>Wpis, notatka i zdjęcie znikną. Tego nie da się cofnąć.</p>
+      <p id="blad-usuwania" class="blad" role="alert" hidden>Nie udało się usunąć. Spróbuj jeszcze raz.</p>
+      <button type="button" id="usun-tak" class="glowny czerwony">Usuń wpis</button>
+      <button type="button" id="usun-nie" class="drugi">Anuluj</button>
+    </div>
+  </div>
+
   <div id="odrzuc" class="zaslona" hidden>
     <div class="okno" role="dialog" aria-modal="true" aria-labelledby="tytul-odrzuc">
       <h2 id="tytul-odrzuc">Odrzucić zmiany?</h2>
@@ -185,9 +224,9 @@
     </div>
   </div>
 
-  <script src="listy.js?v=1.1"></script>
-  <script src="baza.js?v=1.1"></script>
-  <script src="kopia.js?v=1.1"></script>
-  <script src="aplikacja.js?v=1.1"></script>
+  <script src="listy.js?v=1.2"></script>
+  <script src="baza.js?v=1.2"></script>
+  <script src="kopia.js?v=1.2"></script>
+  <script src="aplikacja.js?v=1.2"></script>
 </body>
 </html>

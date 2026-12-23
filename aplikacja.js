@@ -11,6 +11,17 @@ let ekran = 'lista';
 let zapisuje = false;
 let pozaFormularzem = false;  // przycisk „wstecz” cofnął historię, a formularz nadal widać
 let adresyMiniatur = [];
+let ogladany = null;      // otwarte szczegóły: { wino, zdjecie }
+let otwiera = false;
+let usuwa = false;
+let przewiniecieListy = 0;
+
+// Adresy wyszukiwarek w jednym miejscu.
+const SKLEPY = {
+  google: (nazwa) => 'https://www.google.com/search?q=' + encodeURIComponent(nazwa),
+  ws: (nazwa) => 'https://www.wine-searcher.com/find/'
+    + nazwa.split(/[\s/\\]+/).filter(Boolean).map(encodeURIComponent).join('+'),
+};
 
 /* ---------- pomocnicze ---------- */
 
@@ -44,6 +55,7 @@ function element(tag, klasa, tekst) {
 function pokaz(nazwa) {
   ekran = nazwa;
   $('ekran-lista').hidden = nazwa !== 'lista';
+  $('ekran-szczegoly').hidden = nazwa !== 'szczegoly';
   $('ekran-form').hidden = nazwa !== 'form';
   $('ekran-wybor').hidden = nazwa !== 'wybor';
   $('ekran-ustawienia').hidden = nazwa !== 'ustawienia';
@@ -65,7 +77,10 @@ async function pokazListe() {
 }
 
 function karta(wino) {
-  const li = element('li', 'wino');
+  const li = element('li');
+  const przycisk = element('button', 'wino');
+  przycisk.type = 'button';
+  przycisk.addEventListener('click', () => otworzSzczegoly(wino.id));
 
   if (wino.miniatura) {
     const img = element('img', 'miniatura');
@@ -73,9 +88,9 @@ function karta(wino) {
     adresyMiniatur.push(adres);
     img.src = adres;
     img.alt = 'Etykieta ' + wino.nazwa;
-    li.append(img);
+    przycisk.append(img);
   } else {
-    li.append(element('span', 'miniatura bez-zdjecia', 'brak zdjęcia'));
+    przycisk.append(element('span', 'miniatura bez-zdjecia', 'brak zdjęcia'));
   }
 
   const opis = element('span', 'opis');
@@ -87,23 +102,140 @@ function karta(wino) {
 
   const nota = element('span', 'nota', liczba(wino.ocena));
   nota.setAttribute('aria-label', `Ocena ${liczba(wino.ocena)} na 5`);
-  li.append(opis, nota);
+  przycisk.append(opis, nota);
+  li.append(przycisk);
   return li;
+}
+
+/* ---------- szczegóły wpisu (C1) i usuwanie (C4) ---------- */
+
+async function otworzSzczegoly(id) {
+  if (otwiera || ekran !== 'lista') return;
+  otwiera = true;
+  try {
+    const wino = await Baza.wino(id);
+    if (!wino || ekran !== 'lista') return;
+    const zdjecie = wino.zdjecieId ? await Baza.zdjecie(wino.zdjecieId) : null;
+    if (ekran !== 'lista') return;
+    ogladany = { wino, zdjecie: zdjecie || null };
+    przewiniecieListy = $('lista').parentElement.scrollTop;
+    pokazSzczegoly();
+    pokaz('szczegoly');
+    $('s-tresc').scrollTop = 0;
+    history.pushState({ e: 'szczegoly' }, '');
+  } catch (blad) {
+    console.error(blad);
+    alert('Nie udało się otworzyć wpisu.');
+  } finally {
+    otwiera = false;
+  }
+}
+
+function pokazSzczegoly() {
+  const { wino, zdjecie } = ogladany;
+
+  const foto = $('s-foto');
+  if (foto.src) URL.revokeObjectURL(foto.src);
+  foto.removeAttribute('src');
+  const obraz = zdjecie || wino.miniatura;
+  foto.hidden = !obraz;
+  $('s-bez-zdjecia').hidden = Boolean(obraz);
+  if (obraz) {
+    foto.src = URL.createObjectURL(new Blob([obraz.dane], { type: obraz.typ }));
+    foto.alt = 'Etykieta ' + wino.nazwa;
+  }
+
+  $('s-nazwa').textContent = wino.nazwa;
+  $('s-gwiazdki').setAttribute('aria-label', 'Ocena ' + liczba(wino.ocena));
+  $('s-pelne').style.width = wino.ocena * 20 + '%';
+  $('s-ocena').textContent = liczba(wino.ocena);
+  $('s-kupie').hidden = wino.kupie !== true;
+  $('s-notatka').textContent = wino.notatka || '';
+  $('s-notatka').hidden = !wino.notatka;
+
+  // Puste pola nie dostają kafelka.
+  const pola = [
+    ['Data degustacji', dataPL(wino.data)],
+    ['Rocznik', wino.rocznik],
+    ['Producent', wino.producent],
+    ['Szczep', (wino.szczepy || []).join(', ')],
+    ['Kraj', wino.kraj],
+    ['Region', wino.region],
+    ['Kolor', wino.kolor],
+    ['Rodzaj', wino.rodzaj],
+    ['Cena', wino.cena && (/zł/i.test(wino.cena) ? wino.cena : wino.cena + ' zł')],
+    ['Miejsce zakupu', wino.miejsce],
+  ];
+  $('s-pola').replaceChildren(...pola.filter(([, v]) => v).map(([nazwa, v]) => {
+    const kafel = element('div');
+    kafel.append(element('dt', '', nazwa), element('dd', '', v));
+    return kafel;
+  }));
+
+  $('s-google').href = SKLEPY.google(wino.nazwa);
+  $('s-ws').href = SKLEPY.ws(wino.nazwa);
+}
+
+function zamknijSzczegoly() {
+  $('potwierdz-usuniecie').hidden = true;
+  ogladany = null;
+  pokaz('lista');
+  $('lista').parentElement.scrollTop = przewiniecieListy;
+}
+
+function pytajOUsuniecie() {
+  $('tytul-usuwania').textContent = `Usunąć „${ogladany.wino.nazwa}”?`;
+  $('blad-usuwania').hidden = true;
+  $('usun-tak').disabled = false;
+  $('usun-nie').disabled = false;
+  $('potwierdz-usuniecie').hidden = false;
+  $('usun-nie').focus();
+}
+
+async function usun() {
+  if (usuwa) return;
+  usuwa = true;
+  $('usun-tak').disabled = true;
+  $('usun-nie').disabled = true;
+  try {
+    await Baza.usunWino(ogladany.wino);
+  } catch (blad) {
+    console.error(blad);
+    usuwa = false;
+    $('usun-tak').disabled = false;
+    $('usun-nie').disabled = false;
+    $('blad-usuwania').hidden = false;
+    return;
+  }
+  try { await pokazListe(); } catch (blad) { console.error(blad); }
+  usuwa = false;
+  // Przycisk „wstecz” mógł już cofnąć do listy.
+  if (ekran !== 'szczegoly') return;
+  zamknijSzczegoly();
+  history.back();
 }
 
 /* ---------- formularz ---------- */
 
-function otworzFormularz() {
+// Bez argumentu: nowe wino. Z argumentem { wino, zdjecie }: edycja.
+function otworzFormularz(edytowany) {
+  const w = edytowany && edytowany.wino;
   wpis = {
-    id: nowyNumer(), ocena: 0, kupie: null, kraj: '', region: '', szczepy: [],
-    kolor: '', rodzaj: '', zdjecie: null, miniatura: null, numerZdjecia: 0, czytaZdjecie: false,
+    id: w ? w.id : nowyNumer(), oryginal: w || null,
+    ocena: w ? w.ocena : 0, kupie: w ? w.kupie : null,
+    kraj: (w && w.kraj) || '', region: (w && w.region) || '', szczepy: [...((w && w.szczepy) || [])],
+    kolor: (w && w.kolor) || '', rodzaj: (w && w.rodzaj) || '',
+    zdjecie: edytowany ? edytowany.zdjecie : null, miniatura: w ? w.miniatura : null,
+    noweZdjecie: 0, numerZdjecia: 0, czytaZdjecie: false,
   };
   $('form').reset();
-  $('data').value = dzisiaj();
+  if (w) for (const p of POLA_TEKSTOWE) $(p).value = w[p] || '';
+  else $('data').value = dzisiaj();
   wpis.stanPoczatkowy = stan();
 
+  $('tytul-form').textContent = w ? 'Edycja wpisu' : 'Nowe wino';
   czyscBledy();
-  rozwin(false);
+  rozwin(Boolean(w));  // przy edycji wszystkie pola od razu widoczne (C2)
   pokazZdjecie();
   pokazOcene();
   pokazWybory();
@@ -121,7 +253,7 @@ function stan() {
   return JSON.stringify([
     ...POLA_TEKSTOWE.map((p) => $(p).value),
     wpis.ocena, wpis.kupie, wpis.kraj, wpis.region, wpis.szczepy, wpis.kolor, wpis.rodzaj,
-    Boolean(wpis.zdjecie) || wpis.czytaZdjecie,
+    wpis.noweZdjecie, wpis.czytaZdjecie,
   ]);
 }
 
@@ -217,6 +349,7 @@ async function wybranoZdjecie() {
     const male = await zmniejsz(img, 240, 0.8);
     if (!aktualne()) return;
     tenWpis.zdjecie = duze;
+    tenWpis.noweZdjecie = numer;
     tenWpis.miniatura = { typ: male.typ, dane: male.dane };
   } catch (blad) {
     console.error(blad);
@@ -237,11 +370,13 @@ function pokazZdjecie() {
   const podglad = $('foto-podglad');
   if (podglad.src) URL.revokeObjectURL(podglad.src);
   podglad.removeAttribute('src');
-  const jest = Boolean(wpis.zdjecie);
+  // Gdy brakuje dużego zdjęcia, pokazujemy miniaturę.
+  const obraz = wpis.zdjecie || wpis.miniatura;
+  const jest = Boolean(obraz);
   podglad.hidden = !jest;
   $('foto-przycisk').classList.toggle('ma-zdjecie', jest);
   if (jest) {
-    podglad.src = URL.createObjectURL(new Blob([wpis.zdjecie.dane], { type: wpis.zdjecie.typ }));
+    podglad.src = URL.createObjectURL(new Blob([obraz.dane], { type: obraz.typ }));
     $('foto-opis').textContent = 'Zmień zdjęcie';
   } else {
     $('foto-opis').replaceChildren('Zdjęcie etykiety', element('small', '', 'aparat lub galeria'));
@@ -295,9 +430,11 @@ async function zapisz(e) {
 
   const tekst = (p) => $(p).value.trim();
   const teraz = new Date().toISOString();
+  const stary = wpis.oryginal;
   const wino = {
+    ...stary,  // przy edycji zostają pola, których formularz nie zna
     id: wpis.id,
-    utworzono: teraz,
+    utworzono: stary ? stary.utworzono : teraz,
     zmieniono: teraz,
     nazwa: tekst('nazwa'),
     data: $('data').value,
@@ -313,18 +450,23 @@ async function zapisz(e) {
     rodzaj: wpis.rodzaj,
     cena: tekst('cena'),
     miejsce: tekst('miejsce'),
-    zdjecieId: wpis.zdjecie ? wpis.id : null,
-    miniatura: wpis.miniatura,
   };
+  // Zdjęcie zapisujemy tylko wtedy, gdy wybrano nowe.
+  const zdjecie = wpis.noweZdjecie ? { id: wpis.id, ...wpis.zdjecie } : null;
+  if (zdjecie || !stary) {
+    wino.zdjecieId = zdjecie ? wpis.id : null;
+    wino.miniatura = wpis.miniatura;
+  }
 
   try {
-    await Baza.dodajWino(wino, wpis.zdjecie && { id: wpis.id, ...wpis.zdjecie });
+    if (stary) await Baza.zmienWino(wino, zdjecie, stary.zdjecieId);
+    else await Baza.dodajWino(wino, zdjecie);
   } catch (blad) {
     console.error(blad);
     zapisuje = false;
     $('zapisz').disabled = false;
     $('anuluj').disabled = false;
-    if (pozaFormularzem) { history.pushState({ e: 'form' }, ''); pozaFormularzem = false; }
+    if (pozaFormularzem) przywrocHistorie();
     pokazAlert(blad && blad.name === 'QuotaExceededError'
       ? 'Nie zapisano. Brakuje miejsca na telefonie.'
       : 'Nie zapisano. Telefon nie przyjął danych. Spróbuj jeszcze raz.');
@@ -336,22 +478,36 @@ async function zapisz(e) {
 
   try { await pokazListe(); } catch (blad) { console.error(blad); }
   zapisuje = false;
+  if (stary) {
+    ogladany = { wino, zdjecie: zdjecie || ogladany.zdjecie };
+    pokazSzczegoly();
+  }
   zamknijFormularz();
-  $('lista').parentElement.scrollTop = 0;
+  if (!stary) $('lista').parentElement.scrollTop = 0;
 }
 
 /* ---------- wychodzenie i przycisk „wstecz” ---------- */
 
+// Po nowym winie wracamy na listę, po edycji do szczegółów.
 function zamknijFormularz() {
+  const cel = wpis.oryginal ? 'szczegoly' : 'lista';
   $('odrzuc').hidden = true;
   wpis = null;
-  if (pozaFormularzem) {
-    pozaFormularzem = false;
-    pokaz('lista');
-  } else {
-    pokaz('lista');
+  pokaz(cel);
+  if (!pozaFormularzem) {
     history.back();
+    return;
   }
+  pozaFormularzem = false;
+  // „Wstecz” dwa razy cofnęło aż do listy, a pokazujemy szczegóły.
+  if (cel === 'szczegoly' && (history.state && history.state.e) !== 'szczegoly') history.pushState({ e: 'szczegoly' }, '');
+}
+
+// Odtwarza historię po „wstecz”, gdy formularz zostaje na ekranie.
+function przywrocHistorie() {
+  if (wpis.oryginal && (history.state && history.state.e) !== 'szczegoly') history.pushState({ e: 'szczegoly' }, '');
+  history.pushState({ e: 'form' }, '');
+  pozaFormularzem = false;
 }
 
 function pytajOOdrzucenie() {
@@ -367,10 +523,7 @@ function anuluj() {
 
 function wrocDoEdycji() {
   $('odrzuc').hidden = true;
-  if (pozaFormularzem) {
-    history.pushState({ e: 'form' }, '');
-    pozaFormularzem = false;
-  }
+  if (pozaFormularzem) przywrocHistorie();
 }
 
 window.addEventListener('popstate', (e) => {
@@ -381,11 +534,19 @@ window.addEventListener('popstate', (e) => {
     pokazWybory();
     if (cel === 'form') return;
   }
-  if (ekran === 'form' && cel === 'lista') {
+  if (ekran === 'form' && cel !== 'form') {
     pozaFormularzem = true;
     if (zapisuje) return;
     if (wypelniony()) pytajOOdrzucenie();
     else zamknijFormularz();
+    return;
+  }
+  if (ekran === 'szczegoly' && cel === 'lista') {
+    // Przy otwartym pytaniu o usunięcie „wstecz” tylko je zamyka.
+    if (!$('potwierdz-usuniecie').hidden && !usuwa) {
+      $('potwierdz-usuniecie').hidden = true;
+      history.pushState({ e: 'szczegoly' }, '');
+    } else zamknijSzczegoly();
   }
 });
 
@@ -519,7 +680,12 @@ async function start() {
   history.replaceState({ e: 'lista' }, '');
   zbudujGwiazdki();
 
-  $('dodaj').addEventListener('click', otworzFormularz);
+  $('dodaj').addEventListener('click', () => otworzFormularz());
+  $('s-do-listy').addEventListener('click', () => history.back());
+  $('s-edytuj').addEventListener('click', () => otworzFormularz(ogladany));
+  $('s-usun').addEventListener('click', pytajOUsuniecie);
+  $('usun-tak').addEventListener('click', usun);
+  $('usun-nie').addEventListener('click', () => { $('potwierdz-usuniecie').hidden = true; });
   $('anuluj').addEventListener('click', anuluj);
   $('form').addEventListener('submit', zapisz);
   $('odrzuc-tak').addEventListener('click', zamknijFormularz);

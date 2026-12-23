@@ -55,6 +55,20 @@ const Baza = (() => {
     wina: () => transakcja(['wina'], 'readonly', (t) => t.objectStore('wina').getAll()),
     wlasne: () => transakcja(['wlasne'], 'readonly', (t) => t.objectStore('wlasne').getAll()),
     zdjecia: () => transakcja(['zdjecia'], 'readonly', (t) => t.objectStore('zdjecia').getAll()),
+    wino: (id) => transakcja(['wina'], 'readonly', (t) => t.objectStore('wina').get(id)),
+    zdjecie: (id) => transakcja(['zdjecia'], 'readonly', (t) => t.objectStore('zdjecia').get(id)),
+    // zdjecie = null oznacza: zdjęcie bez zmian.
+    zmienWino: (wino, zdjecie, stareZdjecieId) => transakcja(['wina', 'zdjecia'], 'readwrite', (t) => {
+      t.objectStore('wina').put(wino);
+      if (!zdjecie) return;
+      const zdjecia = t.objectStore('zdjecia');
+      if (stareZdjecieId && stareZdjecieId !== zdjecie.id) zdjecia.delete(stareZdjecieId);
+      zdjecia.put(zdjecie);
+    }),
+    usunWino: (wino) => transakcja(['wina', 'zdjecia'], 'readwrite', (t) => {
+      t.objectStore('wina').delete(wino.id);
+      if (wino.zdjecieId) t.objectStore('zdjecia').delete(wino.zdjecieId);
+    }),
     // Wynik wczytania kopii: jedna transakcja, więc wszystko albo nic.
     scal: ({ nowe, zastapione, wlasne }) => transakcja(['wina', 'zdjecia', 'wlasne'], 'readwrite', (t) => {
       const wina = t.objectStore('wina');

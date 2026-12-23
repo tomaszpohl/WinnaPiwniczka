@@ -101,6 +101,10 @@ h1.duzy { font-size: 30px; letter-spacing: -0.5px; min-height: 44px; padding: 12
 /* Lista win */
 .lista { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
 .wino {
+  width: 100%;
+  border: 0;
+  text-align: left;
+  font-size: 16px;
   display: flex;
   gap: 14px;
   align-items: center;
@@ -300,3 +304,22 @@ legend { padding: 0; margin-bottom: 6px; font-size: 14px; color: var(--szary); }
 .roznica h2 { margin: 0; font-size: 16px; }
 .wiersz { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 8px; font-size: 15px; overflow-wrap: anywhere; white-space: pre-wrap; }
 .wiersz > span:first-child { color: var(--szary); }
+
+/* Szczegóły wpisu */
+.do-lewej { text-align: left; }
+.s-gora { display: flex; gap: 16px; align-items: center; }
+.s-foto { width: 104px; height: 132px; flex: none; object-fit: cover; }
+.s-opis { display: flex; flex-direction: column; gap: 6px; min-width: 0; overflow-wrap: anywhere; }
+.s-opis h1 { font-size: 28px; }
+.s-opis .plakietka { font-size: 14px; }
+.s-nota { display: flex; align-items: center; gap: 8px; }
+.s-gwiazdki { position: relative; display: inline-block; white-space: nowrap; font-size: 24px; line-height: 1.1; letter-spacing: 2px; color: var(--szary); }
+.s-gwiazdki span { position: absolute; left: 0; top: 0; overflow: hidden; color: var(--zloto); }
+.s-notatka { margin: 0; font-size: 16px; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; }
+.s-pola { margin: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.s-pola div { background: var(--karta); border-radius: 14px; padding: 6px 12px; overflow-wrap: anywhere; }
+.s-pola dt { font-size: 12px; color: var(--szary); }
+.s-pola dd { margin: 0; font-size: 15px; }
+.usun { min-height: 44px; border: 0; background: none; color: var(--zloto); font-size: 16px; text-decoration: underline; }
+.odnosnik { display: flex; align-items: center; justify-content: center; text-align: center; text-decoration: none; }
+a.obrys-zloty { min-height: 52px; border-radius: 26px; font-size: 16px; }

@@ -149,7 +149,7 @@ h1.duzy { font-size: 30px; letter-spacing: -0.5px; min-height: 44px; padding: 12
 .filtry-gora { display: flex; justify-content: space-between; align-items: center; }
 .trojki { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 /* Okno filtrów nie może wystawać poza widoczny ekran. */
-#okno-filtrow { top: var(--gora, 0px); bottom: auto; height: var(--wys, 100%); }
+#okno-filtrow, #okno-opisu { top: var(--gora, 0px); bottom: auto; height: var(--wys, 100%); }
 
 /* Formularz */
 .alert { margin: 0; background: #4A1F1F; border-radius: 14px; padding: 10px 14px; font-size: 15px; }
@@ -162,14 +162,20 @@ h1.duzy { font-size: 30px; letter-spacing: -0.5px; min-height: 44px; padding: 12
   width: 100%;
   height: 140px;
   padding: 4px;
-  border: 2px dashed var(--zloto);
+  border: 2px solid var(--zloto);
   border-radius: 16px;
-  background: var(--tlo);
-  color: var(--zloto);
-  font-size: 15px;
-  font-weight: 600;
+  background: var(--zloto);
+  color: var(--na-zlocie);
+  font-size: 17px;
+  font-weight: 700;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
 }
-.foto small { display: block; font-size: 13px; font-weight: 400; }
+.foto.ma-zdjecie { background: var(--tlo); color: var(--zloto); }
+.foto.ma-zdjecie svg { display: none; }
 .foto img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .foto.ma-zdjecie span {
   position: absolute;
@@ -177,9 +183,10 @@ h1.duzy { font-size: 30px; letter-spacing: -0.5px; min-height: 44px; padding: 12
   right: 0;
   bottom: 0;
   padding: 6px 2px;
-  background: rgba(28, 20, 24, .85);
-  font-size: 13px;
+  background: rgba(28, 20, 24, .88);
+  font-size: 14px;
 }
+.galeria { min-height: 48px; border: 1px solid var(--obrys); border-radius: 16px; background: none; padding: 0 4px; font-size: 14px; font-weight: 600; }
 .pole {
   display: flex;
   flex-direction: column;
@@ -325,7 +332,6 @@ legend { padding: 0; margin-bottom: 6px; font-size: 14px; color: var(--szary); }
 .do-lewej { text-align: left; }
 .s-gora { display: flex; gap: 16px; align-items: flex-start; }
 .s-zdjecie { display: flex; flex-direction: column; gap: 6px; width: 104px; flex: none; }
-.s-lens { min-height: 48px; border: 2px solid var(--zloto); border-radius: 16px; background: none; color: var(--zloto); font-size: 13px; font-weight: 700; }
 .s-foto { width: 104px; height: 132px; flex: none; object-fit: cover; }
 .s-opis { display: flex; flex-direction: column; gap: 6px; min-width: 0; overflow-wrap: anywhere; }
 .s-opis h1 { font-size: 28px; }
@@ -353,4 +359,55 @@ a.obrys-zloty { min-height: 52px; border-radius: 26px; font-size: 16px; }
 .chce-przyciski button { min-height: 48px; border: 1px solid var(--obrys); border-radius: 24px; background: none; font-size: 16px; font-weight: 700; }
 .chce-przyciski button:first-child { border-color: var(--zloto); background: var(--zloto); color: var(--na-zlocie); }
 .na-dole::before { content: ""; margin-top: auto; }
-.z-listy { margin: 0; font-size: 14px; color: var(--szary); }
+.informacja { margin: 0; font-size: 14px; color: var(--szary); }
+
+/* Wersja 1.6: przyciski w parze, pasek kopii, podpowiedzi, „Wklej opis” */
+.dwa { display: flex; gap: 8px; }
+.pastylka { flex: 1 1 0; min-width: 0; min-height: 52px; border: 2px solid var(--zloto); border-radius: 26px; padding: 0 8px; font-size: 15px; font-weight: 700; }
+.pastylka.zlota { background: var(--zloto); color: var(--na-zlocie); }
+.pastylka.obrys { background: none; color: var(--zloto); }
+.pastylka.ciemna { border-color: var(--karta); background: var(--karta); }
+.podpis { margin: 0; font-size: 13px; line-height: 1.35; color: var(--szary); }
+
+.pasek-kopii { background: #4A3A18; border-radius: 16px; padding: 10px 6px 12px 14px; display: flex; flex-direction: column; gap: 8px; }
+.pasek-gora { display: flex; gap: 4px; align-items: flex-start; }
+.pasek-gora p { flex: 1; margin: 0; padding-top: 4px; font-size: 15px; line-height: 1.4; }
+#pasek-zamknij { width: 44px; height: 44px; flex: none; border: 0; background: none; font-size: 24px; }
+#pasek-zrob { align-self: flex-start; min-height: 44px; border: 0; border-radius: 22px; background: var(--zloto); color: var(--na-zlocie); padding: 0 22px; font-size: 15px; font-weight: 700; }
+.tylko-kupie { align-self: flex-start; padding: 0 20px; }
+
+.wiersze { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.wiersz-wina { min-height: 52px; display: flex; align-items: center; justify-content: space-between; gap: 10px; border: 1px solid var(--karta); border-radius: 14px; background: var(--karta); padding: 6px 12px; text-align: left; font-size: 15px; }
+.wiersz-opis { display: flex; flex-direction: column; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
+.wiersz-opis span { font-size: 13px; color: var(--szary); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.wiersz-ocena { flex: none; font-size: 18px; color: var(--zloto); }
+.masz .wiersz-wina { border-color: var(--zloto); background: none; }
+.s-inne { display: flex; flex-direction: column; gap: 6px; padding-top: 4px; }
+.s-inne h2 { margin: 0; font-size: 16px; }
+.s-pola .szeroki { grid-column: 1 / -1; }
+.s-pola .szeroki dd { white-space: pre-wrap; }
+
+.wybor.podpowiadany { border: 2px dashed var(--zloto); background: none; color: var(--zloto); font-weight: 700; }
+.podpowiedz-region { display: flex; align-items: center; gap: 10px; }
+.podpowiedz-region .wybor { flex: 0 1 auto; min-width: 0; padding: 4px 18px; overflow-wrap: anywhere; }
+.podpowiedz-region .podpis { flex: 1 1 120px; }
+#kolor-skad { margin-top: 6px; }
+.pole.do-sprawdzenia { border-color: var(--zloto); }
+.rocznik-sprawdz { padding-bottom: 4px; font-size: 14px; color: var(--zloto); }
+
+/* Lista się przewija, a „Uzupełnij” zostaje widoczne także przy klawiaturze. */
+.okno.opis-okno { background: var(--tlo); border-top: 1px solid var(--linia); max-height: 100%; padding-top: 12px; gap: 8px; }
+.opis-okno .filtry-gora { flex: none; }
+.opis-panel { display: flex; flex-direction: column; gap: 10px; min-height: 0; }
+.opis-panel > * { flex: none; }
+.opis-panel p { font-size: 14px; }
+#opis-nic p, #opis-reczny p { font-size: 16px; }
+.opis-panel > .opis-lista { flex: 0 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+#opis-tekst { width: 100%; flex: 0 1 auto; min-height: 88px; border: 2px solid var(--zloto); border-radius: 16px; background: var(--karta); padding: 12px 14px; font-size: 16px; line-height: 1.4; resize: none; }
+.propozycja { display: flex; align-items: center; gap: 12px; border-bottom: 1px solid var(--linia); padding: 5px 0; }
+.propozycja input[type="checkbox"] { width: 26px; height: 26px; flex: none; margin: 0; accent-color: var(--zloto); }
+.propozycja-srodek { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; overflow-wrap: anywhere; }
+.propozycja-gora { display: flex; align-items: center; gap: 8px; min-height: 24px; font-size: 13px; color: var(--szary); }
+.propozycja-gora .plakietka { align-self: center; color: var(--tekst); }
+.propozycja-wartosc { font-size: 17px; }
+.propozycja-pole { width: 100%; min-height: 44px; border: 1px solid var(--obrys); border-radius: 10px; background: var(--karta); padding: 8px 10px; font-size: 16px; line-height: 1.35; resize: none; }

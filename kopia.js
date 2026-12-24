@@ -73,7 +73,7 @@ const Kopia = (() => {
     wymagaj(typeof w.id === 'string' && w.id && napis(w.nazwa).trim() && typeof w.utworzono === 'string');
     wymagaj(/^\d{4}-\d{2}-\d{2}$/.test(w.data) && typeof w.ocena === 'number' && w.ocena >= 1 && w.ocena <= 5);
     const wino = { ...w, kupie: typeof w.kupie === 'boolean' ? w.kupie : null };
-    for (const p of ['notatka', 'producent', 'kraj', 'region', 'rocznik', 'kolor', 'rodzaj', 'cena', 'miejsce']) wino[p] = napis(w[p]);
+    for (const p of ['notatka', 'producent', 'kraj', 'region', 'rocznik', 'kolor', 'rodzaj', 'cena', 'miejsce', 'profil']) wino[p] = napis(w[p]);
     wino.szczepy = Array.isArray(w.szczepy) ? w.szczepy.filter((s) => typeof s === 'string') : [];
     wino.miniatura = w.miniatura ? obraz(w.miniatura) : null;
     return wino;
@@ -191,13 +191,17 @@ const Kopia = (() => {
 /* ---------- ekrany: Ustawienia (E1), potwierdzenie (E2), powtórka (E3) ---------- */
 
 const KLUCZ_KOPII = 'winna-piwniczka-ostatnia-kopia';
+const KLUCZ_CZASU = 'winna-piwniczka-ostatnia-kopia-czas';  // dokładny czas, od wersji 1.6
+const ILE_BEZ_KOPII = 5;
 const NAZWY_POL = {
   nazwa: 'Nazwa', data: 'Data degustacji', ocena: 'Ocena', kupie: 'Kupię ponownie', notatka: 'Notatka',
   producent: 'Producent', kraj: 'Kraj', region: 'Region', szczepy: 'Szczepy', rocznik: 'Rocznik',
-  kolor: 'Kolor', rodzaj: 'Rodzaj', cena: 'Cena (zł)', miejsce: 'Miejsce zakupu', zdjecie: 'Zdjęcie',
+  kolor: 'Kolor', rodzaj: 'Rodzaj', cena: 'Cena (zł)', miejsce: 'Miejsce zakupu', profil: 'Profil', zdjecie: 'Zdjęcie',
 };
 
 let gotowyPlik = null;     // iPhone: plik czeka na drugie dotknięcie
+let czasPliku = '';        // kiedy zaczęło się tworzenie pliku kopii
+let pasekZamkniety = false;  // do następnego uruchomienia
 let kopiaPracuje = false;
 let decyzja = null;        // czeka na odpowiedź przy powtórce
 let adresyPowtorki = [];
@@ -237,8 +241,39 @@ function otworzUstawienia() {
 }
 
 function zanotujKopie() {
-  try { localStorage.setItem(KLUCZ_KOPII, dzisiaj()); } catch (blad) { console.error(blad); }
+  try {
+    localStorage.setItem(KLUCZ_KOPII, dzisiaj());
+    localStorage.setItem(KLUCZ_CZASU, czasPliku);
+  } catch (blad) { console.error(blad); }
   pokazOstatnia();
+  pokazPasekKopii();
+}
+
+/* ---------- przypomnienie o kopii (G1) ---------- */
+
+// Wersje do 1.5 zapisywały sam dzień kopii. Liczymy wtedy od początku tego dnia:
+// lepiej przypomnieć za wcześnie niż pominąć wpis.
+function czasKopii() {
+  try {
+    const czas = localStorage.getItem(KLUCZ_CZASU);
+    if (czas) return czas;
+    const dzien = localStorage.getItem(KLUCZ_KOPII);
+    return dzien ? new Date(dzien + 'T00:00:00').toISOString() : '';
+  } catch (blad) { console.error(blad); return ''; }
+}
+
+function pokazPasekKopii() {
+  const od = czasKopii();
+  const ile = karty.filter(({ wino }) => (wino.zmieniono || wino.utworzono) > od).length;
+  const wpisy = ile % 10 >= 2 && ile % 10 <= 4 && !(ile % 100 >= 12 && ile % 100 <= 14) ? 'wpisy' : 'wpisów';
+  $('pasek-ile').textContent = `${ile} ${wpisy} bez kopii.`;
+  $('pasek-kopii').hidden = pasekZamkniety || ile < ILE_BEZ_KOPII;
+}
+
+function kopiaZPaska() {
+  if (ekran !== 'lista') return;
+  otworzUstawienia();
+  zapiszKopie();
 }
 
 function pobierz(plik) {
@@ -271,6 +306,7 @@ async function zapiszKopie() {
   komunikatKopii('');
   zajety(true);
   try {
+    czasPliku = new Date().toISOString();  // zmiany w trakcie tworzenia pliku liczą się jako nowe
     const plik = await Kopia.utworz();
     // Na iPhonie okno „Udostępnij” otwiera się tylko tuż po dotknięciu.
     if (jestIPhone() && navigator.canShare && navigator.canShare({ files: [plik] })) {
@@ -403,6 +439,8 @@ function kopiaWstecz(cel) {
 function przygotujKopie() {
   $('ustawienia').addEventListener('click', otworzUstawienia);
   $('do-listy').addEventListener('click', () => history.back());
+  $('pasek-zrob').addEventListener('click', kopiaZPaska);
+  $('pasek-zamknij').addEventListener('click', () => { pasekZamkniety = true; pokazPasekKopii(); });
   $('zapisz-kopie').addEventListener('click', zapiszKopie);
   $('wczytaj-kopie').addEventListener('click', () => { $('potwierdz-wczytanie').hidden = false; $('wczytaj-nie').focus(); });
   $('wczytaj-nie').addEventListener('click', () => { $('potwierdz-wczytanie').hidden = true; });

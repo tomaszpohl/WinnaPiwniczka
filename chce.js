@@ -35,7 +35,7 @@ function kartaChce(pozycja) {
 
   const przyciski = element('div', 'chce-przyciski');
   for (const [napis, etykieta, akcja] of [
-    ['Spróbowałem', 'Spróbowałem', () => { if (ekran === 'lista' && !usuwana) otworzFormularz(null, pozycja); }],
+    ['Spróbowałem', 'Spróbowałem', () => { if (ekran === 'lista' && !usuwana) otworzFormularz({ zListy: pozycja }); }],
     ['Usuń', 'Usuń z listy', () => pytajOUsuniecieChce(pozycja)],
   ]) {
     const p = element('button', '', napis);

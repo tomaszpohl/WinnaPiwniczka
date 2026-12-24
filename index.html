@@ -10,7 +10,7 @@
   <link rel="icon" href="ikona-192.png">
   <link rel="apple-touch-icon" href="ikona-180.png">
   <meta name="apple-mobile-web-app-title" content="Winna piwniczka">
-  <link rel="stylesheet" href="style.css?v=1.5">
+  <link rel="stylesheet" href="style.css?v=1.6">
 </head>
 <body>
 
@@ -24,9 +24,17 @@
     <div id="widok-wina" class="tresc">
       <p id="blad-bazy" class="alert" role="alert" hidden></p>
       <p id="pusto" class="pusto" hidden>Nie masz jeszcze zapisanych win.</p>
+      <div id="pasek-kopii" class="pasek-kopii" role="status" hidden>
+        <div class="pasek-gora">
+          <p><b id="pasek-ile"></b> Zapisz plik i przenieś go poza telefon.</p>
+          <button type="button" id="pasek-zamknij" aria-label="Zamknij przypomnienie">×</button>
+        </div>
+        <button type="button" id="pasek-zrob">Zrób kopię</button>
+      </div>
+      <button type="button" id="tylko-kupie" class="wybor tylko-kupie" aria-pressed="false" hidden>Kupię ponownie</button>
       <div id="aktywne" class="aktywne" hidden>
         <span id="aktywne-opis"></span>
-        <button type="button" id="aktywne-wyczysc" class="tekstowy" aria-label="Wyczyść filtry">Wyczyść</button>
+        <button type="button" id="aktywne-wyczysc" class="tekstowy" aria-label="Wyczyść filtry i sortowanie">Wyczyść</button>
       </div>
       <div id="bez-wynikow" class="pusto" role="status" hidden>
         <p id="bez-wynikow-tekst"></p>
@@ -44,7 +52,7 @@
         <button type="button" id="z-chce" disabled>Chcę spróbować</button>
       </nav>
       <div id="szukanie" class="szukanie" hidden>
-        <input type="search" id="szukaj-wina" aria-label="Szukaj po nazwie" placeholder="Szukaj po nazwie" enterkeyhint="search" autocomplete="off">
+        <input type="search" id="szukaj-wina" aria-label="Szukaj: nazwa, producent, szczep, kraj, region" placeholder="Nazwa, szczep, kraj…" enterkeyhint="search" autocomplete="off">
         <button type="button" id="otworz-filtry" aria-haspopup="dialog">Filtry</button>
       </div>
       <button type="button" id="dodaj" class="glowny" disabled>Dodaj wino</button>
@@ -62,7 +70,6 @@
         <div class="s-zdjecie">
           <img id="s-foto" class="s-foto" alt="" hidden>
           <span id="s-bez-zdjecia" class="s-foto bez-zdjecia" hidden>brak zdjęcia</span>
-          <button type="button" id="s-lens" class="s-lens" hidden>Szukaj po zdjęciu</button>
         </div>
         <div class="s-opis">
           <h1 id="s-nazwa"></h1>
@@ -73,8 +80,16 @@
           <span id="s-kupie" class="plakietka" hidden>Kupię ponownie</span>
         </div>
       </div>
+      <div class="dwa">
+        <button type="button" id="s-lens" class="pastylka zlota" hidden>Szukaj po zdjęciu</button>
+        <button type="button" id="s-ponownie" class="pastylka ciemna">Piję ponownie</button>
+      </div>
       <p id="s-notatka" class="s-notatka" hidden></p>
       <dl id="s-pola" class="s-pola"></dl>
+      <section id="s-inne" class="s-inne" aria-labelledby="tytul-innych" hidden>
+        <h2 id="tytul-innych">Inne degustacje tego wina</h2>
+        <div id="s-inne-lista" class="wiersze"></div>
+      </section>
       <button type="button" id="s-usun" class="usun">Usuń wpis</button>
     </div>
     <footer class="stopka z-linia">
@@ -91,14 +106,17 @@
     </header>
     <form id="form" class="tresc" novalidate autocomplete="off">
       <p id="alert" class="alert" role="alert" hidden></p>
-      <p id="z-listy" class="z-listy" hidden>Nazwa i notatka przeniesione z listy. Po zapisaniu wino zniknie z „Chcę spróbować”. Po „Anuluj” zostanie na liście.</p>
+      <p id="informacja" class="informacja" hidden></p>
 
       <div class="gora">
         <div class="kolumna">
           <button type="button" id="foto-przycisk" class="foto">
             <img id="foto-podglad" alt="" hidden>
-            <span id="foto-opis">Zdjęcie etykiety<small>aparat lub galeria</small></span>
+            <svg aria-hidden="true" width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8a2 2 0 0 1 2-2h2.5L9 4h6l1.5 2H19a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><circle cx="12" cy="12.5" r="3.5"></circle></svg>
+            <span id="foto-opis">Zrób zdjęcie</span>
           </button>
+          <button type="button" id="foto-galeria" class="galeria">Wybierz z galerii</button>
+          <input type="file" id="aparat" accept="image/*" capture="environment" hidden>
           <input type="file" id="foto" accept="image/*" hidden>
           <p id="blad-foto" class="blad" role="alert" hidden></p>
         </div>
@@ -108,12 +126,21 @@
             <input id="nazwa" type="text" placeholder="np. Wzgórze Lisa" aria-describedby="b-nazwa">
           </div>
           <p id="b-nazwa" class="blad" hidden>Wpisz nazwę wina.</p>
+          <div id="masz" class="wiersze masz" role="status" hidden>
+            <span class="podpis">To wino już masz:</span>
+            <div id="masz-lista" class="wiersze"></div>
+          </div>
           <div class="pole" id="p-data">
             <label for="data">Data degustacji *</label>
             <input id="data" type="date" aria-describedby="b-data">
           </div>
           <p id="b-data" class="blad" hidden>Wybierz datę.</p>
         </div>
+      </div>
+
+      <div id="z-opisu" class="dwa" hidden>
+        <button type="button" id="form-lens" class="pastylka zlota">Szukaj po zdjęciu</button>
+        <button type="button" id="wklej-opis" class="pastylka obrys">Wklej opis</button>
       </div>
 
       <div class="ocena" id="p-ocena">
@@ -144,8 +171,12 @@
         <div class="pole"><label for="producent">Producent</label><input id="producent" type="text"></div>
         <button type="button" class="otworz" data-lista="kraj"><span><small>Kraj</small><span id="t-kraj">Wybierz</span></span><i aria-hidden="true">›</i></button>
         <button type="button" class="otworz" data-lista="region"><span><small>Region</small><span id="t-region">Wybierz</span></span><i aria-hidden="true">›</i></button>
+        <div id="podpowiedz-region" class="podpowiedz-region" hidden>
+          <button type="button" id="przyjmij-region" class="wybor podpowiadany"></button>
+          <span class="podpis">Z Twoich wpisów tego producenta. Dotknij, żeby wpisać.</span>
+        </div>
         <button type="button" class="otworz" data-lista="szczep"><span><small>Szczepy (można kilka)</small><span id="t-szczep">Wybierz</span></span><i aria-hidden="true">›</i></button>
-        <div class="pole"><label for="rocznik">Rocznik</label><input id="rocznik" type="text" inputmode="numeric" placeholder="np. 2022"></div>
+        <div class="pole" id="p-rocznik"><label for="rocznik">Rocznik</label><input id="rocznik" type="text" inputmode="numeric" placeholder="np. 2022" aria-describedby="rocznik-sprawdz"><b id="rocznik-sprawdz" class="rocznik-sprawdz" hidden>Sprawdź na butelce</b></div>
         <fieldset id="kolor">
           <legend>Kolor</legend>
           <div class="pary">
@@ -154,6 +185,7 @@
             <button type="button" class="wybor" data-wartosc="różowe" aria-pressed="false">różowe</button>
             <button type="button" class="wybor" data-wartosc="inne" aria-pressed="false">inne</button>
           </div>
+          <p id="kolor-skad" class="podpis" hidden></p>
         </fieldset>
         <fieldset id="rodzaj">
           <legend>Rodzaj</legend>
@@ -164,6 +196,7 @@
             <button type="button" class="wybor" data-wartosc="słodkie" aria-pressed="false">słodkie</button>
           </div>
         </fieldset>
+        <div class="pole"><label for="profil">Profil</label><textarea id="profil" rows="2" placeholder="np. owocowe, lekkie"></textarea></div>
         <div class="pole"><label for="cena">Cena (zł)</label><input id="cena" type="text" inputmode="decimal"></div>
         <div class="pole"><label for="miejsce">Miejsce zakupu</label><input id="miejsce" type="text"></div>
       </div>
@@ -246,9 +279,17 @@
   <div id="okno-filtrow" class="zaslona" hidden>
     <div class="okno filtry" role="dialog" aria-modal="true" aria-labelledby="tytul-filtrow">
       <div class="filtry-gora">
-        <h2 id="tytul-filtrow">Filtry</h2>
+        <h2 id="tytul-filtrow">Filtry i sortowanie</h2>
         <button type="button" id="filtry-zamknij" class="tekstowy">Zamknij</button>
       </div>
+      <fieldset id="f-sort">
+        <legend>Kolejność</legend>
+        <div class="trojki">
+          <button type="button" class="wybor" data-wartosc="" aria-pressed="false">najnowsze</button>
+          <button type="button" class="wybor" data-wartosc="ocena" aria-pressed="false">najwyżej ocenione</button>
+          <button type="button" class="wybor" data-wartosc="cena" aria-pressed="false">najtańsze</button>
+        </div>
+      </fieldset>
       <fieldset id="f-ocena">
         <legend>Ocena co najmniej</legend>
         <div class="trojki">
@@ -275,8 +316,33 @@
           <button type="button" class="wybor" data-wartosc="słodkie" aria-pressed="false">słodkie</button>
         </div>
       </fieldset>
-      <button type="button" id="filtry-wyczysc" class="rozwin">Wyczyść filtry</button>
+      <button type="button" id="filtry-wyczysc" class="rozwin">Wyczyść</button>
       <button type="button" id="filtry-pokaz" class="glowny">Pokaż wina</button>
+    </div>
+  </div>
+
+  <div id="okno-opisu" class="zaslona" hidden>
+    <div class="okno opis-okno" role="dialog" aria-modal="true" aria-labelledby="tytul-opisu">
+      <div class="filtry-gora">
+        <h2 id="tytul-opisu"></h2>
+        <button type="button" id="opis-zamknij" class="tekstowy">Zamknij</button>
+      </div>
+      <div id="opis-dane" class="opis-panel" hidden>
+        <p>Zaznaczone dane trafią do formularza. Niepewne sprawdź na etykiecie.</p>
+        <div id="opis-lista" class="opis-lista"></div>
+        <p id="opis-zajete" hidden></p>
+        <button type="button" id="opis-uzupelnij" class="glowny">Uzupełnij</button>
+      </div>
+      <div id="opis-reczny" class="opis-panel" hidden>
+        <p>Nie ma dostępu do schowka. Przytrzymaj palec w polu i wybierz „Wklej”.</p>
+        <textarea id="opis-tekst" rows="7" aria-label="Opis wina" placeholder="Tu wklej opis z Google"></textarea>
+        <button type="button" id="opis-rozpoznaj" class="glowny">Rozpoznaj dane</button>
+      </div>
+      <div id="opis-nic" class="opis-panel" role="status" hidden>
+        <p id="opis-nic-tekst"></p>
+        <button type="button" id="opis-wroc" class="glowny">Wróć do formularza</button>
+        <button type="button" id="opis-recznie" class="obrys-zloty">Wklej tekst ręcznie</button>
+      </div>
     </div>
   </div>
 
@@ -318,10 +384,12 @@
     </div>
   </div>
 
-  <script src="listy.js?v=1.5"></script>
-  <script src="baza.js?v=1.5"></script>
-  <script src="kopia.js?v=1.5"></script>
-  <script src="chce.js?v=1.5"></script>
-  <script src="aplikacja.js?v=1.5"></script>
+  <script src="listy.js?v=1.6"></script>
+  <script src="baza.js?v=1.6"></script>
+  <script src="kopia.js?v=1.6"></script>
+  <script src="chce.js?v=1.6"></script>
+  <script src="szkic.js?v=1.6"></script>
+  <script src="opis.js?v=1.6"></script>
+  <script src="aplikacja.js?v=1.6"></script>
 </body>
 </html>

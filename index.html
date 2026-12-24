@@ -10,7 +10,7 @@
   <link rel="icon" href="ikona-192.png">
   <link rel="apple-touch-icon" href="ikona-180.png">
   <meta name="apple-mobile-web-app-title" content="Winna piwniczka">
-  <link rel="stylesheet" href="style.css?v=1.4">
+  <link rel="stylesheet" href="style.css?v=1.5">
 </head>
 <body>
 
@@ -59,8 +59,11 @@
     </header>
     <div id="s-tresc" class="tresc">
       <div class="s-gora">
-        <img id="s-foto" class="s-foto" alt="" hidden>
-        <span id="s-bez-zdjecia" class="s-foto bez-zdjecia" hidden>brak zdjęcia</span>
+        <div class="s-zdjecie">
+          <img id="s-foto" class="s-foto" alt="" hidden>
+          <span id="s-bez-zdjecia" class="s-foto bez-zdjecia" hidden>brak zdjęcia</span>
+          <button type="button" id="s-lens" class="s-lens" hidden>Szukaj po zdjęciu</button>
+        </div>
         <div class="s-opis">
           <h1 id="s-nazwa"></h1>
           <div class="s-nota">
@@ -200,9 +203,9 @@
     <div class="tresc pozycje">
       <div id="pozycje" class="pozycje"></div>
       <p id="brak" class="pusto-lista" hidden>Brak wyników.</p>
-      <button type="button" id="dodaj-wlasna" class="obrys-zloty" hidden></button>
     </div>
     <footer class="stopka z-linia">
+      <button type="button" id="dodaj-wlasna" class="obrys-zloty" hidden></button>
       <input type="search" id="szukaj" aria-label="Szukaj na liście" placeholder="Szukaj na liście" enterkeyhint="search" autocomplete="off">
       <button type="button" id="gotowe" class="glowny" hidden></button>
     </footer>
@@ -315,10 +318,10 @@
     </div>
   </div>
 
-  <script src="listy.js?v=1.4"></script>
-  <script src="baza.js?v=1.4"></script>
-  <script src="kopia.js?v=1.4"></script>
-  <script src="chce.js?v=1.4"></script>
-  <script src="aplikacja.js?v=1.4"></script>
+  <script src="listy.js?v=1.5"></script>
+  <script src="baza.js?v=1.5"></script>
+  <script src="kopia.js?v=1.5"></script>
+  <script src="chce.js?v=1.5"></script>
+  <script src="aplikacja.js?v=1.5"></script>
 </body>
 </html>

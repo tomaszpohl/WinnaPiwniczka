@@ -314,6 +314,7 @@ legend { padding: 0; margin-bottom: 6px; font-size: 14px; color: var(--szary); }
 .kopia-tresc p.alert { background: #4A1F1F; }
 .udane { background: var(--karta); border-radius: 14px; padding: 10px 14px; overflow-wrap: anywhere; }
 .stopka .obrys-zloty { min-height: 52px; border-radius: 26px; font-size: 16px; }
+.stopka #dodaj-wlasna { min-height: 56px; border-radius: 28px; font-size: 17px; }
 .tytul-powtorki { margin: 4px 16px 12px; overflow-wrap: anywhere; }
 .roznica { background: var(--karta); border-radius: 16px; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; }
 .roznica h2 { margin: 0; font-size: 16px; }
@@ -322,7 +323,9 @@ legend { padding: 0; margin-bottom: 6px; font-size: 14px; color: var(--szary); }
 
 /* Szczegóły wpisu */
 .do-lewej { text-align: left; }
-.s-gora { display: flex; gap: 16px; align-items: center; }
+.s-gora { display: flex; gap: 16px; align-items: flex-start; }
+.s-zdjecie { display: flex; flex-direction: column; gap: 6px; width: 104px; flex: none; }
+.s-lens { min-height: 48px; border: 2px solid var(--zloto); border-radius: 16px; background: none; color: var(--zloto); font-size: 13px; font-weight: 700; }
 .s-foto { width: 104px; height: 132px; flex: none; object-fit: cover; }
 .s-opis { display: flex; flex-direction: column; gap: 6px; min-width: 0; overflow-wrap: anywhere; }
 .s-opis h1 { font-size: 28px; }
@@ -335,7 +338,7 @@ legend { padding: 0; margin-bottom: 6px; font-size: 14px; color: var(--szary); }
 .s-pola div { background: var(--karta); border-radius: 14px; padding: 6px 12px; overflow-wrap: anywhere; }
 .s-pola dt { font-size: 12px; color: var(--szary); }
 .s-pola dd { margin: 0; font-size: 15px; }
-.usun { min-height: 44px; border: 0; background: none; color: var(--zloto); font-size: 16px; text-decoration: underline; }
+.usun { min-height: 52px; border: 0; border-radius: 26px; background: var(--blad); color: var(--na-zlocie); font-size: 16px; font-weight: 700; }
 .odnosnik { display: flex; align-items: center; justify-content: center; text-align: center; text-decoration: none; }
 a.obrys-zloty { min-height: 52px; border-radius: 26px; font-size: 16px; }
 

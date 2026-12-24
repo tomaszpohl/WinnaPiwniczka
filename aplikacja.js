@@ -14,6 +14,7 @@ let adresyMiniatur = [];
 let ogladany = null;      // otwarte szczegóły: { wino, zdjecie }
 let otwiera = false;
 let usuwa = false;
+let udostepnia = false;
 let przewiniecieListy = 0;
 let karty = [];           // karty na liście: { wino, li }
 let filtry = bezFiltrow();  // włączone filtry; znikają po zamknięciu aplikacji
@@ -45,6 +46,8 @@ function dzisiaj() {
 
 // Do wyszukiwania: bez wielkości liter, polskich znaków i akcentów.
 const uprosc = (t) => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ł/g, 'l');
+// Ta sama nazwa na liście: bez względu na wielkość liter, akcenty i podwójne spacje.
+const taSamaNazwa = (a, b) => uprosc(a.trim().replace(/\s+/g, ' ')) === uprosc(b.trim().replace(/\s+/g, ' '));
 const poPolsku = (a, b) => a.nazwa.localeCompare(b.nazwa, 'pl');
 const liczba = (n) => n.toFixed(1).replace('.', ',');
 
@@ -232,6 +235,8 @@ function pokazSzczegoly() {
     foto.alt = 'Etykieta ' + wino.nazwa;
   }
 
+  $('s-lens').hidden = !obraz;
+
   $('s-nazwa').textContent = wino.nazwa;
   $('s-gwiazdki').setAttribute('aria-label', 'Ocena ' + liczba(wino.ocena));
   $('s-pelne').style.width = wino.ocena * 20 + '%';
@@ -261,6 +266,29 @@ function pokazSzczegoly() {
 
   $('s-google').href = SKLEPY.google(wino.nazwa);
   $('s-ws').href = SKLEPY.ws(wino.nazwa);
+}
+
+// Zdjęcie idzie przez okno „Udostępnij” telefonu; tam właściciel wybiera Lens.
+async function szukajPoZdjeciu() {
+  const obraz = ogladany && (ogladany.zdjecie || ogladany.wino.miniatura);
+  if (!obraz || udostepnia) return;
+  udostepnia = true;
+  try {
+    const plik = new File([obraz.dane], 'etykieta.jpg', { type: obraz.typ });
+    if (!navigator.canShare || !navigator.canShare({ files: [plik] })) {
+      alert('Ta przeglądarka nie pozwala udostępnić zdjęcia z aplikacji.');
+      return;
+    }
+    await navigator.share({ files: [plik] });
+  } catch (blad) {
+    // AbortError: zamknięto okno „Udostępnij” bez wyboru.
+    if (blad.name !== 'AbortError') {
+      console.error(blad);
+      alert('Nie udało się udostępnić zdjęcia.');
+    }
+  } finally {
+    udostepnia = false;
+  }
 }
 
 function zamknijSzczegoly() {
@@ -740,7 +768,7 @@ function rysujListe() {
   }));
 
   $('brak').hidden = widoczne.length > 0;
-  $('dodaj-wlasna').hidden = widoczne.length > 0 || !fraza;
+  $('dodaj-wlasna').hidden = !fraza || pozycjeListy().some((p) => taSamaNazwa(p.nazwa, fraza));
   $('dodaj-wlasna').textContent = `Dodaj „${fraza}”`;
   $('gotowe').hidden = lista !== 'szczep';
   $('gotowe').textContent = `Gotowe (${wpis.szczepy.length})`;
@@ -767,8 +795,8 @@ function wybierz(pozycja) {
 }
 
 async function dodajWlasna() {
-  const nazwa = $('szukaj').value.trim();
-  if (!nazwa) return;
+  const nazwa = $('szukaj').value.trim().replace(/\s+/g, ' ');
+  if (!nazwa || pozycjeListy().some((p) => taSamaNazwa(p.nazwa, nazwa))) return;
   const pozycja = { id: nowyNumer(), typ: lista, nazwa, kraj: lista === 'region' ? wpis.kraj : '' };
   $('dodaj-wlasna').disabled = true;
   try {
@@ -832,6 +860,7 @@ async function start() {
   $('s-do-listy').addEventListener('click', () => history.back());
   $('s-edytuj').addEventListener('click', () => otworzFormularz(ogladany));
   $('s-usun').addEventListener('click', pytajOUsuniecie);
+  $('s-lens').addEventListener('click', szukajPoZdjeciu);
   $('usun-tak').addEventListener('click', usun);
   $('usun-nie').addEventListener('click', () => { $('potwierdz-usuniecie').hidden = true; });
   $('anuluj').addEventListener('click', anuluj);

@@ -125,6 +125,9 @@ h1.duzy { font-size: 30px; letter-spacing: -0.5px; min-height: 44px; padding: 12
 .opis { display: flex; flex-direction: column; gap: 4px; flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .opis b { font-size: 18px; }
 .opis .rocznik { font-size: 14px; color: var(--szary); }
+/* Cena przy „najtańsze”: przechodzi do nowej linii w całości, a dzieli się dopiero, gdy się w niej nie mieści. */
+.rocznik .cena, .rocznik .bez-kwoty { display: inline-block; max-width: 100%; }
+.rocznik .cena { font-size: 15px; font-weight: 700; color: var(--tekst); }
 .plakietka {
   align-self: flex-start;
   background: #4A3A18;

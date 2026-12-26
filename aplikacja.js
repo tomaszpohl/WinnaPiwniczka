@@ -124,9 +124,29 @@ function policzDoKupienia() {
 }
 
 // Cena jest wpisywana jako tekst: „49,99”, „1 200 zł”. Bez liczby zwraca null.
+// „2 za 50” i „3 szt. za 100 zł” to cena za jedną butelkę.
 function kwota(tekst) {
-  const m = String(tekst || '').replace(/(\d)[\s\u00a0.](?=\d{3}(?!\d))/g, '$1').match(/\d+(?:[.,]\d+)?/);
-  return m ? Number(m[0].replace(',', '.')) : null;
+  const cena = String(tekst || '').replace(/(\d)[\s\u00a0.](?=\d{3}(?!\d))/g, '$1');
+  const naLiczbe = (t) => Number(t.replace(',', '.'));
+  const kilka = cena.match(/(?:^|[^\d.,])(\d{1,2})\s*(?:szt\p{L}*\.?|but\p{L}*\.?)?\s*za\s*(\d+(?:[.,]\d+)?)/iu);
+  // „50 za 2” to zapis odwrotny, więc zostaje pierwsza liczba.
+  if (kilka && Number(kilka[1]) > 0 && naLiczbe(kilka[2]) >= Number(kilka[1])) return naLiczbe(kilka[2]) / Number(kilka[1]);
+  const m = cena.match(/\d+(?:[.,]\d+)?/);
+  return m ? naLiczbe(m[0]) : null;
+}
+
+// „zł” dodajemy tylko do liczby: „45” to „45 zł”, a „45 zł” i „prezent” zostają bez zmian.
+function cenaZeZl(tekst) {
+  const cena = String(tekst || '').trim();
+  return !/\d/.test(cena) || /zł/i.test(cena) ? cena : cena + ' zł';
+}
+
+// Przy „najtańsze” cena stoi obok rocznika (B8), przy innej kolejności jej nie ma.
+function pokazCene({ wino, li }) {
+  const linia = li.querySelector('.rocznik');
+  linia.textContent = opisRocznika(wino);
+  if (filtry.sort !== 'cena') return;
+  linia.append(' · ', element('span', kwota(wino.cena) === null ? 'bez-kwoty' : 'cena', cenaZeZl(wino.cena) || 'bez ceny'));
 }
 
 function ulozListe() {
@@ -136,6 +156,7 @@ function ulozListe() {
     const cena = ({ wino }) => kwota(wino.cena) ?? Infinity;
     kolejnosc.sort((a, b) => (cena(a) === cena(b) ? 0 : cena(a) - cena(b)));
   }
+  karty.forEach(pokazCene);
   $('lista').replaceChildren(...kolejnosc.map((k) => k.li));
 }
 
@@ -222,6 +243,8 @@ function zamknijFiltry() {
   wybierane = null;
 }
 
+const opisRocznika = (wino) => (wino.rocznik ? 'Rocznik ' + wino.rocznik : 'Bez rocznika');
+
 function karta(wino) {
   const li = element('li');
   const przycisk = element('button', 'wino');
@@ -242,7 +265,7 @@ function karta(wino) {
   const opis = element('span', 'opis');
   opis.append(
     element('b', '', wino.nazwa),
-    element('span', 'rocznik', wino.rocznik ? 'Rocznik ' + wino.rocznik : 'Bez rocznika'),
+    element('span', 'rocznik', opisRocznika(wino)),
   );
   if (wino.kupie === true) opis.append(element('span', 'plakietka', 'Kupię ponownie'));
 
@@ -311,7 +334,7 @@ function pokazSzczegoly() {
     ['Region', wino.region],
     ['Kolor', wino.kolor],
     ['Rodzaj', wino.rodzaj],
-    ['Cena', wino.cena && (/zł/i.test(wino.cena) ? wino.cena : wino.cena + ' zł')],
+    ['Cena', cenaZeZl(wino.cena)],
     ['Miejsce zakupu', wino.miejsce],
     ['Profil', wino.profil],
   ];
@@ -569,7 +592,7 @@ function pokazWybory() {
   pokazRocznik();
 }
 
-/* ---------- podpowiedzi przy pustych polach (H7, H8) ---------- */
+/* ---------- podpowiedzi przy pustych polach (A8) ---------- */
 
 // Kolor podpowiadamy tylko wtedy, gdy wszystkie znane szczepy dają ten sam.
 function kolorZeSzczepow() {
@@ -620,7 +643,7 @@ function pokazRocznik() {
   $('rocznik-sprawdz').hidden = !brak;
 }
 
-/* ---------- „To wino już masz” (H2) ---------- */
+/* ---------- „To wino już masz” (A7) ---------- */
 
 function pokazMasz() {
   const fraza = uprosc($('nazwa').value.trim());
@@ -871,7 +894,7 @@ async function zapisz(e) {
   if (!stary) $('lista').parentElement.scrollTop = 0;
 }
 
-// Po „Spróbowałem” pokazujemy szczegóły nowego wpisu (D3), a „Lista” wraca do „Moich win”.
+// Po „Spróbowałem” pokazujemy szczegóły nowego wpisu (C1), a „Lista” wraca do „Moich win”.
 function pokazZapisaneZListy(wino, zdjecie) {
   $('odrzuc').hidden = true;
   wpis = null;

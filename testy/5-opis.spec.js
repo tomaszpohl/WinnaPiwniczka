@@ -161,6 +161,101 @@ test.describe('pułapki', () => {
   }
 });
 
+// Google dokleja do kopiowanego tekstu źródła i linki. Adresy są zmyślone.
+const ZRODLA = ' [[1](https://www.sklep-przyklad.pl/srebrna-sowa), [2](https://przyklad.org/wiki/Wino_(napoj)), [3](https://przyklad.pl/oferta,id77.html)]';
+const ZLINKIEM = 'Srebrna Sowa z [Winnicy Pod Lasem](https://www.google.com/url?sa=i&url=https://www.przyklad.pl/en/&ved=2ab_c&opi=1) to polskie, białe wino półwytrawne z Dolnego Śląska (Wzgórza Zmyślone), które zazwyczaj kosztuje około 41–58 zł za butelkę 0,75 l (12% alk.).';
+const SZCZEPY_SOWY = '* Szczepy: kupaż chardonnay, bronner i muscaris';
+const WYNIK_SOWY = {
+  pewne: { Kraj: 'Polska', Region: 'Dolny Śląsk', Kolor: 'białe', Rodzaj: 'półwytrawne' },
+  niepewne: { Nazwa: 'Srebrna Sowa z Winnicy Pod Lasem', Szczep: ['Chardonnay', 'Bronner', 'Muscaris'], Profil: 'lekkie, kwiatowe nuty.' },
+};
+
+test.describe('linki i cena w opisie', () => {
+  test('opis z linkami i ceną daje pewne dane, a w nazwie i profilu nie ma adresów', async ({ page }) => {
+    await wklej(page, `${ZLINKIEM}${ZRODLA}\nPodstawowe informacje\n\n${SZCZEPY_SOWY}\n* Profil: lekkie, kwiatowe nuty.${ZRODLA}`);
+    expect(await rozpoznane(page)).toEqual(WYNIK_SOWY);
+  });
+
+  test('bez linków wynik jest ten sam', async ({ page }) => {
+    const zdanie = ZLINKIEM.replace(/\[(.+?)\]\(\S+\)/, '$1');
+    expect(zdanie).not.toContain('http');
+    await wklej(page, `${zdanie}\nPodstawowe informacje\n\n${SZCZEPY_SOWY}\n* Profil: lekkie, kwiatowe nuty.`);
+    expect(await rozpoznane(page)).toEqual(WYNIK_SOWY);
+  });
+
+  for (const [nazwa, oferta] of [
+    ['z ceną', 'Srebrna Sowa białe wino półwytrawne Polska 49,99 zł'],
+    ['będący linkiem', '[Srebrna Sowa białe wino półwytrawne Polska](https://przyklad.pl/oferta)'],
+    ['ze sklepem w pełnym zdaniu', 'Srebrna Sowa to polskie białe wino półwytrawne za 49 zł, sklep Pod Zegarem'],
+  ]) {
+    test(`tytuł oferty ${nazwa} jest nadal niepewny`, async ({ page }) => {
+      await wklej(page, oferta);
+      const { pewne, niepewne } = await rozpoznane(page);
+      expect(pewne).toEqual({});
+      expect(niepewne).toMatchObject({ Kraj: 'Polska', Kolor: 'białe', Rodzaj: 'półwytrawne' });
+    });
+  }
+});
+
+test.describe('„Tinta Amarela” to Trincadeira', () => {
+  const OBIE = 'Trincadeira (w Douro, Dão i Alentejo znana też jako Tinta Amarela) to ciemny szczep z Portugalii, z którego powstaje czerwone wino.';
+
+  const dodajWlasna = async (page) => {
+    await rozwin(page);
+    await page.click('.otworz[data-lista="szczep"]');
+    await page.fill('#szukaj', 'Tinta Amarela');
+    await page.click('#dodaj-wlasna');
+    await page.locator('#pozycje .pozycja').filter({ hasText: 'Tinta Amarela' }).click();  // odznacza, pozycja zostaje na liście
+    await page.click('#gotowe');
+  };
+
+  test('sama druga nazwa', async ({ page }) => {
+    await wklej(page, 'To Modra Łódka – portugalskie czerwone wino wytrawne ze szczepu tinta amarela.');
+    expect((await rozpoznane(page)).pewne.Szczep).toEqual(['Trincadeira']);
+  });
+
+  test('obie nazwy: szczep raz, a miejsce drugiej nazwy nie jest regionem wina', async ({ page }) => {
+    await wklej(page, OBIE);
+    const { pewne, niepewne } = await rozpoznane(page);
+    expect(pewne).toEqual({ Kraj: 'Portugalia', Szczep: ['Trincadeira'], Kolor: 'czerwone' });
+    expect(niepewne).not.toHaveProperty('Region');
+    await expect(braki(page)).toContainText('Nie rozpoznano: region');
+  });
+
+  test('region wina z dalszej części opisu jest nadal podany', async ({ page }) => {
+    await wklej(page, `${OBIE}\n* Pochodzenie: region Tejo.`);
+    expect((await rozpoznane(page)).niepewne.Region).toBe('Tejo');
+  });
+
+  for (const zdanie of [
+    'To Modra Łódka – czerwone wino z Douro, ze szczepu trincadeira znanego też jako tinta amarela.',
+    'Modra Łódka to czerwone wino ze szczepu trincadeira, powstaje w Douro.',
+  ]) {
+    test(`prawdziwy region zostaje: ${zdanie.slice(-30)}`, async ({ page }) => {
+      await wklej(page, zdanie);
+      expect((await rozpoznane(page)).pewne).toMatchObject({ Region: 'Douro', Szczep: ['Trincadeira'] });
+    });
+  }
+
+  for (const [nazwa, opis] of [
+    ['obie nazwy', OBIE], ['tylko „Trincadeira”', 'To Modra Łódka – portugalskie czerwone wino ze szczepu trincadeira.'],
+    ['tylko „Tinta Amarela”', 'To Modra Łódka – portugalskie czerwone wino ze szczepu tinta amarela.'],
+  ]) {
+    test(`własna pozycja „Tinta Amarela” ma pierwszeństwo: ${nazwa}`, async ({ page }) => {
+      await dodajWlasna(page);
+      await wklej(page, opis);
+      expect((await rozpoznane(page)).pewne.Szczep).toEqual(['Tinta Amarela']);
+    });
+  }
+
+  test('na gotowej liście szczepów jej nie ma', async ({ page }) => {
+    await rozwin(page);
+    await page.click('.otworz[data-lista="szczep"]');
+    await page.fill('#szukaj', 'Tinta');
+    await expect(page.locator('#pozycje .pozycja')).toHaveCount(0);
+  });
+});
+
 test.describe('okno i formularz', () => {
   test('przyciski pojawiają się dopiero po dodaniu zdjęcia', async ({ page }) => {
     await expect(page.locator('#z-opisu')).toBeVisible();

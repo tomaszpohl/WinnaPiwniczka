@@ -1,10 +1,17 @@
 // Lista win i „Chcę spróbować” (specyfikacja, punkt 2).
 'use strict';
 const {
-  test, expect, otworz, stanBazy, wina, wino, dodajWino, dodajDoSprobowania, wypelnij, karta, naLiscie, otworzWpis,
+  test, expect, otworz, stanBazy, wina, wino, dodajWino, dodajDoSprobowania, wypelnij, karta, naLiscie, otworzWpis, polaSzczegolow,
 } = require('./pomoc');
 
 test.beforeEach(async ({ page }) => { await otworz(page); });
+
+const wybierzFiltry = async (page, filtry) => {
+  await page.click('#otworz-filtry');
+  for (const [pole, wartosc] of Object.entries(filtry)) await page.click(`#f-${pole} .wybor[data-wartosc="${wartosc}"]`);
+  await page.click('#filtry-pokaz');
+  await expect(page.locator('#okno-filtrow')).toBeHidden();
+};
 
 test.describe('wyszukiwanie, filtry i sortowanie', () => {
   test.beforeEach(async ({ page }) => {
@@ -15,13 +22,6 @@ test.describe('wyszukiwanie, filtry i sortowanie', () => {
     await dodajWino(page, { nazwa: 'Srebrna Sowa', data: '2026-12-05', ocena: 4, cena: '50', kolor: 'białe', rodzaj: 'półwytrawne' });
     await dodajWino(page, { nazwa: 'Bez Ceny', data: '2026-11-20', ocena: 5 });
   });
-
-  const wybierzFiltry = async (page, filtry) => {
-    await page.click('#otworz-filtry');
-    for (const [pole, wartosc] of Object.entries(filtry)) await page.click(`#f-${pole} .wybor[data-wartosc="${wartosc}"]`);
-    await page.click('#filtry-pokaz');
-    await expect(page.locator('#okno-filtrow')).toBeHidden();
-  };
 
   test('domyślnie od najnowszej degustacji', async ({ page }) => {
     expect(await naLiscie(page)).toEqual(['Modra Łódka', 'Srebrna Sowa', 'Żółta Łąka', 'Bez Ceny']);
@@ -83,6 +83,92 @@ test.describe('wyszukiwanie, filtry i sortowanie', () => {
     await dodajWino(page, { nazwa: 'Nowe Wino' });
     expect(await naLiscie(page)).toHaveLength(5);
     await expect(page.locator('#aktywne')).toBeHidden();
+  });
+});
+
+test.describe('cena na karcie przy „najtańsze”', () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+
+  const DLUGA = 'Winnica Nad Potokiem Stara Rezerwa Wyjątkowo Długa Nazwa';
+  const linie = (page) => page.locator('#lista li:visible').evaluateAll((l) => Object.fromEntries(
+    l.map((li) => [li.querySelector('.opis b').textContent, li.querySelector('.rocznik').textContent]),
+  ));
+
+  test('kwota, „zł” raz, tekst bez liczby i puste pole; „2 za 50” jako 25 zł', async ({ page }) => {
+    for (const [nazwa, rocznik, cena] of [
+      ['Srebrna Sowa', '2024', '24,99'], ['Dwupak', '2021', '2 za 50'], ['Trójpak', '2020', '3 szt. za 100 zł'], ['Cichy Młyn', '', '45 zł'],
+      ['Prezent', '2022', 'prezent'], ['Bez Ceny', '2023', ''], [DLUGA, '2018', '1 249,99'],
+    ]) await dodajWino(page, { nazwa, rocznik, cena });
+    const bezCen = {
+      'Srebrna Sowa': 'Rocznik 2024', Dwupak: 'Rocznik 2021', Trójpak: 'Rocznik 2020', 'Cichy Młyn': 'Bez rocznika',
+      Prezent: 'Rocznik 2022', 'Bez Ceny': 'Rocznik 2023', [DLUGA]: 'Rocznik 2018',
+    };
+    const zCenami = {
+      'Srebrna Sowa': 'Rocznik 2024 · 24,99 zł', Dwupak: 'Rocznik 2021 · 2 za 50 zł', Trójpak: 'Rocznik 2020 · 3 szt. za 100 zł',
+      'Cichy Młyn': 'Bez rocznika · 45 zł', Prezent: 'Rocznik 2022 · prezent', 'Bez Ceny': 'Rocznik 2023 · bez ceny', [DLUGA]: 'Rocznik 2018 · 1 249,99 zł',
+    };
+    expect(await linie(page)).toEqual(bezCen);
+
+    await wybierzFiltry(page, { sort: 'cena' });
+    expect(await linie(page)).toEqual(zCenami);
+    expect((await naLiscie(page)).slice(0, 5)).toEqual(['Srebrna Sowa', 'Dwupak', 'Trójpak', 'Cichy Młyn', DLUGA]);
+    await expect(karta(page, 'Cichy Młyn').locator('.cena')).toHaveCSS('font-weight', '700');
+    for (const nazwa of ['Prezent', 'Bez Ceny']) {
+      await expect(karta(page, nazwa).locator('.cena')).toHaveCount(0);
+      await expect(karta(page, nazwa).locator('.bez-kwoty')).toHaveCSS('color', 'rgb(196, 179, 185)');
+    }
+
+    // Cena znika przy innej kolejności i po „Wyczyść”, a potem wraca bez powtórzeń.
+    await wybierzFiltry(page, { sort: 'ocena' });
+    expect(await linie(page)).toEqual(bezCen);
+    await wybierzFiltry(page, { sort: 'cena' });
+    expect(await linie(page)).toEqual(zCenami);
+    await page.click('#aktywne-wyczysc');
+    expect(await linie(page)).toEqual(bezCen);
+
+    // „Wyczyść filtry” przy braku wyników też wyłącza sortowanie.
+    await wybierzFiltry(page, { sort: 'cena', kolor: 'różowe' });
+    await page.click('#bez-wynikow-wyczysc');
+    expect(await linie(page)).toEqual(bezCen);
+
+    // Po zapisaniu nowego wina kolejność wraca do domyślnej.
+    await wybierzFiltry(page, { sort: 'cena' });
+    await dodajWino(page, { nazwa: 'Nowe Wino', cena: '10' });
+    expect(await linie(page)).toEqual({ ...bezCen, 'Nowe Wino': 'Bez rocznika' });
+  });
+
+  test('długa nazwa i długa cena mieszczą się przy 390 px', async ({ page }) => {
+    await dodajWino(page, { nazwa: DLUGA, rocznik: '2018', cena: '1 249,99', kupie: true, ocena: 4.5 });
+    await dodajWino(page, { nazwa: 'Długi Opis', cena: 'prezent od sąsiadów z okazji przeprowadzki do nowego domu' });
+    await dodajWino(page, { nazwa: 'Długa Cena', cena: '49,99 zł w promocji świątecznej w sklepie Pod Zegarem' });
+    await wybierzFiltry(page, { sort: 'cena' });
+    for (const nazwa of [DLUGA, 'Długi Opis', 'Długa Cena']) {
+      const m = await karta(page, nazwa).evaluate((li) => {
+        const pole = (s) => li.querySelector(s).getBoundingClientRect();
+        const cena = li.querySelector('.cena, .bez-kwoty');
+        return { cena: cena.getBoundingClientRect().right, opis: pole('.opis').right, nota: pole('.nota').right, karta: pole('.wino').right, linie: cena.getClientRects().length };
+      });
+      expect(m.cena, nazwa).toBeLessThanOrEqual(m.opis + 0.5);
+      expect(m.nota, nazwa).toBeLessThanOrEqual(m.karta);
+    }
+    // Kwota nie dzieli się na dwie linie.
+    expect((await karta(page, DLUGA).locator('.cena').boundingBox()).height).toBeLessThan(25);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  });
+
+  test('Szczegóły: „zł” tylko przy liczbie', async ({ page }) => {
+    for (const [nazwa, cena, wynik] of [['Prezent', 'prezent', 'prezent'], ['Liczba', '45', '45 zł'], ['Ze Złotymi', '45 zł', '45 zł']]) {
+      await dodajWino(page, { nazwa, cena });
+      await otworzWpis(page, nazwa);
+      expect((await polaSzczegolow(page)).Cena).toBe(wynik);
+      await page.click('#s-do-listy');
+    }
+  });
+
+  test('kwota do sortowania: zapis „liczba za kwota” i pozostałe', async ({ page }) => {
+    const wyniki = await page.evaluate(() => ['2 za 50', '3 szt. za 100 zł', '2 butelki za 1 200 zł', '6 za 99,90', '49,99 za 1 szt.', '50 za 2', '0 za 50',
+      '0,75 za 40', '1 249,99', '45 zł', 'prezent', ''].map((t) => kwota(t)));
+    expect(wyniki.map((k) => k && Math.round(k * 100) / 100)).toEqual([25, 33.33, 600, 16.65, 49.99, 50, 0, 0.75, 1249.99, 45, null, null]);
   });
 });
 

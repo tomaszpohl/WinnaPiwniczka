@@ -249,7 +249,7 @@ function zanotujKopie() {
   pokazPasekKopii();
 }
 
-/* ---------- przypomnienie o kopii (G1) ---------- */
+/* ---------- przypomnienie o kopii (B6) ---------- */
 
 // Wersje do 1.5 zapisywały sam dzień kopii. Liczymy wtedy od początku tego dnia:
 // lepiej przypomnieć za wcześnie niż pominąć wpis.

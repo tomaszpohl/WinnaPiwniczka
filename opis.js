@@ -116,7 +116,7 @@ const Opis = (() => {
     'Sauvignon Blanc': ['sauvignon(?:a)? blanc'],
     'Syrah': ['syrah', 'shiraz(?:a|em)?'],
     'Tempranillo': ['tempranillo', 'tinta roriz', 'aragonez', 'cencibel'],
-    'Trincadeira': ['trincadeir(?:a|y|e|ze|o)'],
+    'Trincadeira': ['trincadeir(?:a|y|e|ze|o)', 'tint(?:a|y|e|o) amarel(?:a|i|e|o)'],
     'Zinfandel': ['zinfandel(?:a|em)?'],
   };
 
@@ -181,6 +181,18 @@ const Opis = (() => {
     return pozycje;
   }
 
+  /* ---------- linki ---------- */
+
+  // Google dokleja do opisu źródła „[[1](adres), [2](adres)]” i linki „[tekst](adres)”.
+  const ADRES = '\\((?:https?:|www\\.)(?:[^()\\s]|\\([^()\\s]*\\))*\\)';
+  const ZRODLA = new RegExp(`[ \\t]*\\[(?:\\[\\d+\\]${ADRES}[, \\t]*)+\\]`, 'g');
+  const LINK = new RegExp(`\\[([^\\[\\]\\n]+)\\]${ADRES}`, 'g');
+  const SAM_LINK = new RegExp(`^[\\s*•·\\-–—#>]*\\[[^\\[\\]]+\\]${ADRES}\\s*$`);
+
+  // Linia, która jest samym linkiem, to zwykle tytuł oferty, więc zostaje z adresem.
+  const bezLinkow = (tekst) => tekst.split(/\r?\n/)
+    .map((l) => l.replace(ZRODLA, '')).map((l) => (SAM_LINK.test(l) ? l : l.replace(LINK, '$1'))).join('\n');
+
   /* ---------- podział na zdania ---------- */
 
   const SKROTY = /(?:^|[\s(])(?:m\.\s?in|np|ok|tzw|tj|św|im|ul|nr|r|w|prof|dr|min|maks|proc)\.$/i;
@@ -205,6 +217,8 @@ const Opis = (() => {
   const WINO = /^(?:win(?:o|a|em|u|ie|om|ami|ach|nego)?|winn(?:y|a|ej|ego)|winnic\p{L}*|winiar\p{L}*|winogron\p{L}*|szczep(?:y|u|ow|em|ami)?|odmian\p{L}*|(?:pol)?wytrawn\p{L}*|polslodk\p{L}*)$/u;
   // Tytuł oferty: cena, sklep, adres albo kreska pionowa.
   const OFERTA = /(?:\d\s*(?:zł|pln|eur|€)|\bsklep\b|https?:|www\.|\.pl\b|\||\bkup\b|w koszyku)/i;
+  // Pełne zdanie o winie może podawać cenę i nie jest przez to ofertą.
+  const ofertaPozaCena = (t) => OFERTA.test(t.replace(/\d\s*(?:zł|pln|eur|€)/gi, ' '));
   const NIEPEWNE = /^(?:zazwyczaj|czesto|najczesciej|zwykle|przewaznie|czasem|czasami|prawdopodobnie|moze|np)$/;
 
   // Od słowa „często” do końca zdania i wstecz do przecinka dane są niepewne.
@@ -235,6 +249,25 @@ const Opis = (() => {
     ['wytrawne', /^wytrawn(?:e|ego|ym|y|a|ej|ych|ymi)$/], ['słodkie', /^slodk(?:ie|iego|im|i|a|iej|ich|imi)$/],
   ];
 
+  // „Trincadeira (w Douro i Dão znana też jako Tinta Amarela)”: to miejsce, gdzie szczep ma drugą nazwę, a nie region wina.
+  // Zwraca numery słów, od których zaczynają się takie regiony.
+  function miejscaDrugiejNazwy(s, trafienia) {
+    const wynik = new Set();
+    s.forEach((x, w) => {
+      if (!/^we?$/.test(x.p)) return;
+      const regiony = [];
+      let i = w + 1;
+      for (; s[i]; i++) {
+        const t = trafienia.find((y) => y.i === i && (y.typ === 'region' || y.typ === 'kraj'));
+        if (t) { regiony.push(i); i = t.dalej - 1; } else if (!/^(?:i|oraz|a|w|we|lub|czesto|czasem|bywa|jest)$/.test(s[i].p)) break;
+      }
+      if (!regiony.length || !s[i] || !/^(?:znan|nazywan|zwan|okreslan)[ay]$/.test(s[i].p)) return;
+      const szczepObok = trafienia.some((y) => y.typ === 'szczep' && (y.dalej === w || (y.i > i && y.i <= i + 5)));
+      if (szczepObok) regiony.forEach((r) => { if (trafienia.some((y) => y.i === r && y.typ === 'region')) wynik.add(r); });
+    });
+    return wynik;
+  }
+
   function przeszukaj(zdanie, pozycje, glowne) {
     const s = slowa(zdanie);
     const niepewne = niepewneMiejsca(zdanie, s);
@@ -243,6 +276,7 @@ const Opis = (() => {
       if (!z[typ].some((x) => x.wartosc === dane.wartosc)) z[typ].push({ ...dane, pewne: glowne && !niepewne(od) });
     };
 
+    const trafienia = [];
     for (let i = 0; i < s.length;) {
       let traf = null;
       for (const p of pozycje) {
@@ -250,13 +284,17 @@ const Opis = (() => {
         if (p.wzor.every((w, k) => s[i + k] && w.test(s[i + k].p))) traf = p;
       }
       if (!traf) { i++; continue; }
-      const dalej = i + traf.wzor.length;
+      trafienia.push({ typ: traf.typ, traf, i, dalej: i + traf.wzor.length });
+      i += traf.wzor.length;
+    }
+    const drugaNazwa = miejscaDrugiejNazwy(s, trafienia);
+    for (const { traf, i, dalej } of trafienia) {
+      if (drugaNazwa.has(i)) continue;
       const nastepne = s[dalej] ? s[dalej].p : '';
       const przed = s.slice(Math.max(0, i - 3), i).map((x) => x.p);
       const obce = (traf.typ === 'kraj' || traf.typ === 'region')
         && (NIE_POCHODZENIE.test(nastepne) || przed.some((x) => NIE_STAD.test(x)) || (przed.length && NIE_POCHODZENIE.test(przed[przed.length - 1])));
       if (traf.typ !== 'nic' && !obce) dodaj(traf.typ, { wartosc: traf.nazwa, kraj: traf.kraj || '' }, s[i].od);
-      i = dalej;
     }
 
     // Kolor i rodzaj: w dalszej części tylko tuż przy słowie „wino”, bo „białe kwiaty” to nie kolor wina.
@@ -386,14 +424,14 @@ const Opis = (() => {
 
   // Zwraca { nazwa, kraj, region, szczepy, rocznik, kolor, rodzaj, profil }; brak danych to null albo pusta lista.
   function rozpoznaj(surowy, wlasne = []) {
-    const tekst = String(surowy).slice(0, 20000).normalize('NFC').replace(/\u00a0/g, ' ');
+    const tekst = bezLinkow(String(surowy).slice(0, 200000)).slice(0, 20000).normalize('NFC').replace(/\u00a0/g, ' ');
     const wynik = { nazwa: null, kraj: null, region: null, szczepy: [], rocznik: null, kolor: null, rodzaj: null, profil: null };
     const wszystkie = zdania(tekst);
     if (!wszystkie.length) return wynik;
 
     // Pierwsze zdanie o winie; nagłówki i tytuły ofert nad nim pomijamy.
     const oWinie = (t) => slowa(t).some((x) => WINO.test(x.p));
-    let nr = wszystkie.findIndex((t) => oWinie(t) && /(?:^|\s)(?:to|jest)\s/i.test(t) && !OFERTA.test(t));
+    let nr = wszystkie.findIndex((t) => oWinie(t) && /(?:^|\s)(?:to|jest)\s/i.test(t) && !ofertaPozaCena(t));
     const pelneZdanie = nr >= 0;
     if (nr < 0) nr = Math.max(0, wszystkie.findIndex(oWinie));
     const glowne = wszystkie[nr];
@@ -403,7 +441,7 @@ const Opis = (() => {
     // Tytuły ofert na końcu: mogą dotyczyć innego regionu albo innej wersji wina.
     const kolejne = [...reszta.filter((t) => !OFERTA.test(t)), ...reszta.filter((t) => OFERTA.test(t))]
       .map((t) => przeszukaj(t, pozycje, false));
-    const g = przeszukaj(glowne, pozycje, !OFERTA.test(glowne));
+    const g = przeszukaj(glowne, pozycje, pelneZdanie || !OFERTA.test(glowne));
 
     const mocne = slowa(tekst).some((x) => WINO.test(x.p) && !/^win(?:a|om|ie)?$/.test(x.p));
     if (!mocne && !g.szczep.length && !kolejne.some((z) => z.szczep.length)) return wynik;
@@ -449,7 +487,7 @@ const Opis = (() => {
   return { rozpoznaj };
 })();
 
-/* ---------- okno „Wklej opis” (H4–H6) ---------- */
+/* ---------- okno „Wklej opis” (F2–F4) ---------- */
 
 const NAZWY_OPISU = { nazwa: 'Nazwa', kraj: 'Kraj', region: 'Region', szczep: 'Szczep', rocznik: 'Rocznik', kolor: 'Kolor', rodzaj: 'Rodzaj', profil: 'Profil' };
 const WARTOSCI_OPISU = { kolor: ['czerwone', 'białe', 'różowe', 'inne'], rodzaj: ['wytrawne', 'półwytrawne', 'półsłodkie', 'słodkie'] };

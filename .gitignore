@@ -1,0 +1,13 @@
+# kopie danych z aplikacji (prawdziwe wina i zdjęcia)
+winna-piwniczka-kopia-*
+# paczki z nowymi wersjami
+*.zip
+# hasła i klucze
+.env
+# zależności i wyniki testów
+node_modules/
+test-results/
+# pliki systemowe i edytorów
+.DS_Store
+Thumbs.db
+*.log

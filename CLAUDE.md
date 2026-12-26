@@ -1,0 +1,74 @@
+# Winna piwniczka – zasady pracy dla modelu
+
+Prywatna aplikacja PWA na telefon: pamiętnik win z wyszukiwaniem ich w sklepach.
+Właściciel pisze po polsku. Odpowiadaj po polsku; teksty w aplikacji i nazwy w kodzie są po polsku.
+
+## Zanim zaczniesz
+
+1. Pracuj na aktualnym kodzie z https://github.com/tomaszpohl/WinnaPiwniczka, gałąź `main`, nie na wcześniejszych kopiach.
+2. Przeczytaj dokumenty. Są w projekcie Claude „Winna piwniczka”, a nie w repozytorium. Jeśli ich nie widzisz, poproś o wklejenie; nie zgaduj treści.
+   - `backlog.md`, sekcja „Zdecydowane”: zakres pracy.
+   - `spec/winna-piwniczka.md`: jak aplikacja działa teraz.
+   - `decyzje.md`: gdy chcesz zaproponować inne rozwiązanie.
+   - `wydawanie.md`: gdy przygotowujesz wersję.
+3. Uruchom testy, żeby znać stan przed zmianą (sekcja „Testy”).
+
+Pierwszeństwo przy sprzeczności: decyzja właściciela, potem specyfikacja, potem kod. Sprzeczność zgłoś.
+
+## Jak pracować
+
+- Realizuj tylko pozycje z sekcji „Zdecydowane”. Inne problemy i pomysły tylko zgłoś.
+- Najpierw plan, potem czekaj na zgodę. Kod dopiero po niej.
+- Decyzje: ponumerowane warianty i rekomendacja. Nie rozstrzygaj sam. Najwyżej jedno pytanie naraz.
+- Zmiana wyglądu: najpierw makieta (link w `karta-projektu.md`), potem kod.
+- Mów wprost, czego nie sprawdziłeś, np. telefonu, aparatu, Google Lens, schowka.
+- Komendy dla właściciela podawaj w rozmowie jako bloki do wklejenia w PowerShell, z folderem `C:\Users\Tomek\Projects\WinnaPiwniczka`. Bez plików `.ps1`.
+
+## Technika
+
+- HTML, CSS i JavaScript, bez kompilacji i bibliotek. Nowe zależności tylko za zgodą właściciela.
+- Bez API, kosztów i pobierania danych ze stron. Sieci używają tylko linki do wyszukiwarek i Lens przez „Udostępnij”.
+- Skrypty dzielą jeden zakres, więc kolejność w `index.html` ma znaczenie: `aplikacja.js` jest ostatni.
+- Dane: IndexedDB. Klucze i nazwy są w specyfikacji, punkt 6.
+- Zmiana układu bazy: podnieś `WERSJA` w `baza.js` i tylko dodawaj magazyny lub pola. Stare dane i stare kopie muszą się wczytywać. Uprzedź właściciela, że po takiej zmianie nie da się wrócić do poprzedniej wersji.
+- Tekst od użytkownika i ze schowka wstawiaj przez `textContent`, nigdy jako HTML.
+- Przycisk „wstecz” w telefonie obsługuje historia przeglądarki (`popstate`). Nowe okno albo ekran musi go obsłużyć.
+- Publikacja: GitHub Pages z gałęzi `main`, https://tomaszpohl.github.io/WinnaPiwniczka/.
+
+## Mapa plików
+
+| Obszar | Pliki |
+| --- | --- |
+| Ekrany i okna | `index.html`, `style.css` |
+| Lista, szczegóły, formularz, filtry, start | `aplikacja.js` |
+| „Chcę spróbować” | `chce.js` |
+| Kopia danych i ustawienia | `kopia.js` |
+| „Wklej opis”: rozpoznawanie i okno | `opis.js` |
+| Szkic formularza | `szkic.js` |
+| Kraje, regiony, szczepy, kolory szczepów | `listy.js` |
+| Baza na telefonie | `baza.js` |
+| Offline i instalacja | `sw.js`, `manifest.webmanifest`, `ikona-*.png` |
+
+## Testy
+
+- Testów w repozytorium jeszcze nie ma. Doda je Ogólne 36; do tego czasu sprawdzaj w przeglądarce i napisz, co sprawdziłeś. Po dodaniu testów wpisz tu komendę.
+- Testy zapisuj w repozytorium i dołączaj do paczki. Test, który został tylko w rozmowie, przepada.
+- Nowa funkcja ma nowy test. Naprawiony błąd ma test, który by go wykrył.
+- Najpierw to, co najwięcej kosztuje przy błędzie: aktualizacja ze starszych danych, zapis i wczytanie kopii, usuwanie, szkic. Potem rozpoznawanie opisów, na końcu wygląd.
+- „Wklej opis”: poproś właściciela o 3–5 prawdziwych opisów. Do repozytorium wpisz zmyślone o tym samym układzie: taki sam początek zdania, kolejność i odmiana. Na prawdziwych sprawdź przed oddaniem i podaj wynik, np. „4 z 4”.
+- Test nie może zależeć od dzisiejszej daty. Datę ustaw jawnie.
+- Czerwony test to błąd do wyjaśnienia. Nie osłabiaj sprawdzeń, żeby przeszedł.
+
+## Nowa wersja
+
+1. Podnieś numer w dwóch plikach: `WERSJA` w `sw.js` i każde `?v=` w `index.html`. Bez tego telefon pokaże starą wersję.
+2. Nowe pliki aplikacji dopisz do `PLIKI` w `sw.js`. Testów tam nie dopisuj.
+3. Uruchom testy.
+4. Zaktualizuj dokumenty i przygotuj paczkę według `wydawanie.md`.
+
+## Nie rób
+
+- Nie wysyłaj zmian do repozytorium bez wyraźnej prośby. Commit i wypchnięcie robi właściciel.
+- Repozytorium jest publiczne: bez prawdziwych win, zdjęć, opisów z Google, kopii danych, zrzutów ekranu, haseł, kluczy i prywatnego e-maila.
+- Nie zmieniaj nazw baz, magazynów i kluczy ani adresu aplikacji. Użytkownik straciłby dane.
+- Nie zmieniaj ani nie usuwaj wpisów i własnych pozycji list właściciela przy aktualizacji.

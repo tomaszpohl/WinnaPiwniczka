@@ -1,0 +1,85 @@
+// Dane zapisane przez starsze wersje muszą działać w obecnej (specyfikacja, punkt 6).
+'use strict';
+const {
+  test, expect, otworz, stanBazy, wino, wstawStareDane, etykieta, widacObraz, rozwin, naLiscie, otworzWpis, polaSzczegolow, dodajWino,
+} = require('./pomoc');
+
+for (const wersja of ['v1.3', 'v1.5', 'v1.6']) {
+  test.describe('dane z ' + wersja, () => {
+    let stare;
+    test.beforeEach(async ({ page }) => {
+      stare = (await wstawStareDane(page, `baza-${wersja}.json`)).bazy['winna-piwniczka'];
+      await otworz(page);
+    });
+
+    test('po aktualizacji nic nie znika i nic się nie zmienia', async ({ page }) => {
+      const teraz = await stanBazy(page);
+      expect(stare.magazyny.wina).toHaveLength(3);
+      expect(stare.magazyny.zdjecia).toHaveLength(2);
+      for (const [magazyn, rekordy] of Object.entries(stare.magazyny)) expect(teraz.magazyny[magazyn], magazyn).toEqual(rekordy);
+      expect(teraz.wersja).toBeGreaterThanOrEqual(stare.wersja);
+    });
+
+    test('lista, szczegóły i zdjęcia są widoczne', async ({ page }) => {
+      expect(await naLiscie(page)).toEqual(['Zielony Lampion', 'Modra Łódka', 'Srebrna Sowa']);
+      await otworzWpis(page, 'Srebrna Sowa');
+      await widacObraz(page.locator('#s-foto'));
+      await expect(page.locator('#s-ocena')).toHaveText('4,5');
+      await expect(page.locator('#s-kupie')).toBeVisible();
+      await expect(page.locator('#s-notatka')).toHaveText('Żółte śliwki, "cudzysłów" i <b>znaczniki</b>');
+      expect(await polaSzczegolow(page)).toEqual({
+        'Data degustacji': '18.11.2026', Rocznik: '2023', Producent: 'Winnica Pod Lasem', Szczep: 'Riesling, Zmyślak',
+        Kraj: 'Polska', Region: 'Dolny Śląsk', Kolor: 'białe', Rodzaj: 'półwytrawne', Cena: '49,99 zł', 'Miejsce zakupu': 'Sklep Pod Zegarem',
+      });
+    });
+
+    test('stary wpis można edytować, a reszta danych zostaje', async ({ page }) => {
+      const przed = await wino(page, 'Srebrna Sowa');
+      await otworzWpis(page, 'Srebrna Sowa');
+      await page.click('#s-edytuj');
+      await page.fill('#profil', 'lekkie, kwiatowe');
+      await page.click('#zapisz');
+      await expect(page.locator('#ekran-szczegoly')).toBeVisible();
+      const po = await wino(page, 'Srebrna Sowa');
+      expect(po).toEqual({ ...przed, profil: 'lekkie, kwiatowe', zmieniono: po.zmieniono });
+      expect((await stanBazy(page)).magazyny.zdjecia).toEqual(stare.magazyny.zdjecia);
+    });
+
+    test('własny szczep jest na liście, a „Chcę spróbować” działa', async ({ page }) => {
+      await page.click('#dodaj');
+      await rozwin(page);
+      await page.click('.otworz[data-lista="szczep"]');
+      await page.fill('#szukaj', 'zmyslak');
+      await expect(page.locator('#pozycje .pozycja')).toHaveText(['Zmyślak']);
+      await page.click('#zamknij');
+      await page.click('#anuluj');
+      await page.click('#z-chce');
+      const pozycje = (stare.magazyny.chce || []).map((p) => p.nazwa);
+      await expect(page.locator('#chce-lista li b')).toHaveText(pozycje);
+      await page.click('#chce-dodaj');
+      await page.fill('#chce-nazwa', 'Nowa Pozycja');
+      await page.click('#chce-zapisz');
+      await expect(page.locator('#chce-lista li b')).toHaveText(['Nowa Pozycja', ...pozycje]);
+    });
+
+    test('obok starych wpisów można dodać nowy', async ({ page }) => {
+      await dodajWino(page, { nazwa: 'Nowe Wino', zdjecie: await etykieta(page) });
+      expect(await naLiscie(page)).toEqual(['Nowe Wino', 'Zielony Lampion', 'Modra Łódka', 'Srebrna Sowa']);
+      const teraz = (await stanBazy(page)).magazyny;
+      for (const stary of stare.magazyny.wina) expect(teraz.wina).toContainEqual(stary);
+    });
+  });
+}
+
+test('szkic z v1.6 wraca po aktualizacji i można go zapisać', async ({ page }) => {
+  await wstawStareDane(page, 'szkic-v1.6.json');
+  await otworz(page);
+  await expect(page.locator('#ekran-form')).toBeVisible();
+  await expect(page.locator('#informacja')).toContainText('Przywrócono niezapisany wpis.');
+  await expect(page.locator('#nazwa')).toHaveValue('Niedokończone Wino');
+  await expect(page.locator('#ocena-liczba')).toHaveText('3,5');
+  await widacObraz(page.locator('#foto-podglad'));
+  await page.click('#zapisz');
+  await expect(page.locator('#ekran-lista')).toBeVisible();
+  expect(await naLiscie(page)).toHaveLength(4);
+});

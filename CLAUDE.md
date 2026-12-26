@@ -48,10 +48,15 @@ Pierwszeństwo przy sprzeczności: decyzja właściciela, potem specyfikacja, po
 | Kraje, regiony, szczepy, kolory szczepów | `listy.js` |
 | Baza na telefonie | `baza.js` |
 | Offline i instalacja | `sw.js`, `manifest.webmanifest`, `ikona-*.png` |
+| Testy | `testy/`, `playwright.config.js`, `package.json` (wspólne kroki: `testy/pomoc.js`) |
 
 ## Testy
 
-- Testów w repozytorium jeszcze nie ma. Doda je Ogólne 36; do tego czasu sprawdzaj w przeglądarce i napisz, co sprawdziłeś. Po dodaniu testów wpisz tu komendę.
+- Uruchomienie wszystkich: `npm test`. Jeden plik: `npx playwright test 5-`. Pierwszy raz: `npm ci`, potem `npm run test:instalacja` (przeglądarka do testów).
+- Gdy przeglądarka jest już w systemie, a nie da się jej pobrać, podaj ścieżkę w zmiennej `PRZEGLADARKA_TESTOW`.
+- Playwright to jedyna zależność i służy tylko do testów. Aplikacja nadal nie ma zależności.
+- `testy/dane` powstało prawdziwym kodem v1.3, v1.5 i v1.6. Nie poprawiaj tych plików ręcznie. Gdy nowa wersja zmienia dane, dodaj dane z poprzedniej: `node testy/przygotuj-dane.js v[numer]`, i dopisz ją do pętli w `1-aktualizacja.spec.js` i `2-kopia.spec.js`.
+- Testy nie sprawdzają telefonu: aparatu, galerii, „Udostępnij” z Lens, prawdziwego schowka, klawiatury, instalacji ani pobrania nowej wersji. To sprawdza właściciel.
 - Testy zapisuj w repozytorium i dołączaj do paczki. Test, który został tylko w rozmowie, przepada.
 - Nowa funkcja ma nowy test. Naprawiony błąd ma test, który by go wykrył.
 - Najpierw to, co najwięcej kosztuje przy błędzie: aktualizacja ze starszych danych, zapis i wczytanie kopii, usuwanie, szkic. Potem rozpoznawanie opisów, na końcu wygląd.
@@ -63,7 +68,7 @@ Pierwszeństwo przy sprzeczności: decyzja właściciela, potem specyfikacja, po
 
 1. Podnieś numer w dwóch plikach: `WERSJA` w `sw.js` i każde `?v=` w `index.html`. Bez tego telefon pokaże starą wersję.
 2. Nowe pliki aplikacji dopisz do `PLIKI` w `sw.js`. Testów tam nie dopisuj.
-3. Uruchom testy.
+3. Uruchom testy: `npm test`.
 4. Zaktualizuj dokumenty i przygotuj paczkę według `wydawanie.md`.
 
 ## Nie rób

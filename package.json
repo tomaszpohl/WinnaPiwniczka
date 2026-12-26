@@ -1,0 +1,12 @@
+{
+  "name": "winna-piwniczka-testy",
+  "private": true,
+  "description": "Testy aplikacji Winna piwniczka. Sama aplikacja nie ma zależności ani kompilacji.",
+  "scripts": {
+    "test": "playwright test",
+    "test:instalacja": "playwright install chromium"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.1"
+  }
+}

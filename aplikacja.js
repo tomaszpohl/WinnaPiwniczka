@@ -981,10 +981,15 @@ const wlasneTypu = (typ) => wlasne.filter((w) => w.typ === typ);
 const kraje = () => [...Object.keys(REGIONY), ...wlasneTypu('kraj').map((w) => w.nazwa)];
 
 function regiony(kraj) {
+  // Region dodany kiedyś przez właściciela nie powtarza się, gdy trafił też na gotową listę.
+  // Własny region bez kraju dostaje na liście kraj z gotowej pozycji; zapisane dane się nie zmieniają.
+  const ten = (w, nazwa, k) => (!w.kraj || w.kraj === k) && taSamaNazwa(w.nazwa, nazwa);
+  const wszystkieMoje = wlasneTypu('region');
   const gotowe = Object.entries(REGIONY)
     .filter(([k]) => !kraj || k === kraj)
-    .flatMap(([k, r]) => r.map((nazwa) => ({ nazwa, kraj: k })));
-  const moje = wlasneTypu('region').filter((w) => !kraj || w.kraj === kraj);
+    .flatMap(([k, r]) => r.map((nazwa) => ({ nazwa: (wszystkieMoje.find((w) => ten(w, nazwa, k)) || { nazwa }).nazwa, kraj: k })));
+  const moje = wszystkieMoje.filter((w) => (!kraj || w.kraj === kraj)
+    && !Object.entries(REGIONY).some(([k, r]) => r.some((nazwa) => ten(w, nazwa, k))));
   return [...gotowe, ...moje.map((w) => ({ nazwa: w.nazwa, kraj: w.kraj }))];
 }
 

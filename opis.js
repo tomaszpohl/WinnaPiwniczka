@@ -63,6 +63,7 @@ const Opis = (() => {
     'Dão': ['dao'],
     'Mozela': ['mozel[aieo]', 'mozelsk~', 'mosel'],
     'Palatynat': ['palatynat(?:u|em)?', 'palatynacie', 'palatynack~', 'pfalz'],
+    'Rheinhessen': ['rheinhessen', 'hesj[aieo] nadrensk~', 'hesj[aieo] rensk~'],
     'Badenia': ['badeni[aieo]', 'badensk~', 'baden'],
     'Frankonia': ['frankoni[aieo]', 'frankonsk~', 'franken'],
     'Dolna Austria': ['doln(?:a|ej|e) austri[aieo]', 'dolnoaustriack~', 'niederosterreich'],
@@ -100,10 +101,12 @@ const Opis = (() => {
   const SZCZEPY_WZORY = {
     'Albariño': ['albarino', 'alvarinho'],
     'Blaufränkisch': ['blaufrankisch(?:a|em)?', 'frankovk[aiey]', 'lemberger(?:a|em)?', 'kekfrankos(?:a|em)?'],
+    'Castelão': ['castelao(?:a|u|em)?'],
     'Gewürztraminer': ['gewurztraminer(?:a|em)?', 'traminer(?:a|em)?'],
     'Grenache': ['grenache', 'garnach[aiey]', 'cannonau'],
     'Grüner Veltliner': ['gruner(?:a)? veltliner(?:a|em)?', 'veltliner(?:a|em)?'],
     'Malbec': ['malbec(?:a|iem)?', 'malbek(?:a|iem)?'],
+    'Muscaris': ['mus[ck]aris(?:a|u|em|ie|owi)?'],
     'Muscat': ['muscat(?:a|em)?', 'muskat(?:a|em|u)?', 'moscato', 'moscatel'],
     "Nero d'Avola": ['nero d avola'],
     'Pinot Blanc': ['pinot(?:a)? blanc', 'pinot bianco', 'weissburgunder(?:a|em)?'],
@@ -113,6 +116,7 @@ const Opis = (() => {
     'Sauvignon Blanc': ['sauvignon(?:a)? blanc'],
     'Syrah': ['syrah', 'shiraz(?:a|em)?'],
     'Tempranillo': ['tempranillo', 'tinta roriz', 'aragonez', 'cencibel'],
+    'Trincadeira': ['trincadeir(?:a|y|e|ze|o)'],
     'Zinfandel': ['zinfandel(?:a|em)?'],
   };
 
@@ -162,8 +166,13 @@ const Opis = (() => {
       const wlasna = moje(typ).find((m) => (!m.kraj || !kraj || m.kraj === kraj) && wzory.some((w) => pasujeCala(m.nazwa, w)));
       dodaj(typ, wlasna ? wlasna.nazwa : nazwa, wzory, wlasna ? wlasna.kraj || kraj : kraj);
     };
+    // Własny region bez kraju bierze kraj z gotowej pozycji o tej samej nazwie.
+    const krajGotowej = (nazwa) => (Object.entries(REGIONY).find(([, r]) => r.some((x) => prosto(x) === prosto(nazwa))) || [''])[0];
     for (const typ of ['region', 'szczep', 'kraj']) {
-      moje(typ).forEach((m) => { const w = zNazwy(m.nazwa); if (w.length) dodaj(typ, m.nazwa, [w], m.kraj || ''); });
+      moje(typ).forEach((m) => {
+        const w = zNazwy(m.nazwa);
+        if (w.length) dodaj(typ, m.nazwa, [w], m.kraj || (typ === 'region' ? krajGotowej(m.nazwa) : ''));
+      });
     }
     for (const [kraj, regiony] of Object.entries(REGIONY)) regiony.forEach((r) => gotowa('region', r, REGIONY_WZORY[r], kraj));
     SZCZEPY.forEach((s) => gotowa('szczep', s, SZCZEPY_WZORY[s]));
@@ -277,13 +286,86 @@ const Opis = (() => {
 
   /* ---------- nazwa i profil ---------- */
 
-  function nazwaZeZdania(zdanie) {
+  // „To…”, „To jest…”, „Na zdjęciu widać…”: nazwa stoi dopiero dalej.
+  const NA_ZDJECIU = /^na\s+(?:tym\s+)?(?:zdjęciu|fotografii|etykiecie)\s+(?:widać|widoczn\p{L}+(?:\s+jest)?|jest(?:\s+widoczn\p{L}+)?|znajduje\s+się)\s+/iu;
+  const TO_WINO = /^to\s+(?:jest\s+)?/iu;
+  // Słowa, które mogą stać przed nazwą: „butelkę niemieckiego wina”, „czerwone wino półsłodkie”.
+  const PRZED_NAZWA = /^(?:butelk\p{L}*|etykiet\p{L}*|win(?:o|a)|marki|o|nazwie|i|\p{L}+(?:n|k|w|l|t|sz|z)(?:e|ie|y|a|i|ego|iego|ej|iej))$/u;
+  const LACZNIK = /^(?:de|di|da|do|del|della|dei|dos|das|du|des|la|le|les|los|el|al|von|vom|van|der|und|et|y|e|of|the|and)$/;
+  // Same takie słowa to opis, a nie nazwa.
+  const OGOLNE = /^(?:qualitatswein|kabinett|spatlese|vinho|regional|doc|docg|dop|igt|igp|aoc|pdo|pgi|wine|white|red|rose|semi|medium|dry|sweet|trocken|halbtrocken|google|ai|\d+)$/;
+
+  const samOpis = (nazwa) => slowa(nazwa).every(({ p }) => WINO.test(p) || KOLORY.some(([, w]) => w.test(p)) || RODZAJE.some(([, w]) => w.test(p)));
+
+  // Czy w nazwie zostaje coś poza krajem, regionem, szczepem i słowami ogólnymi.
+  function maNazwe(nazwa, pozycje) {
+    const s = slowa(nazwa);
+    if (!s.length || /^(?:winnic|winiar|producen)/.test(s[0].p)) return false;
+    for (let i = 0; i < s.length;) {
+      const dlugosc = Math.max(0, ...pozycje.filter((p) => p.wzor.every((w, k) => s[i + k] && w.test(s[i + k].p))).map((p) => p.wzor.length));
+      if (dlugosc) { i += dlugosc; continue; }
+      if (!OGOLNE.test(s[i].p) && !LACZNIK.test(s[i].p) && !samOpis(s[i].p)) return true;
+      i++;
+    }
+    return false;
+  }
+
+  // Nazwa po „To…” albo „Na zdjęciu widać…”: pierwsze słowa pisane wielką literą.
+  function nazwaPoWstepie(zdanie, pozycje) {
+    const poczatek = zdanie.match(NA_ZDJECIU) || zdanie.match(TO_WINO);
+    if (!poczatek) return '';
+    // Nazwa kończy się przed nawiasem, myślnikiem albo przecinkiem.
+    const czesci = zdanie.slice(poczatek[0].length).split(/\s+/);
+    const nazwa = [];
+    for (let i = 0; i < czesci.length; i++) {
+      const slowo = czesci[i].match(/^([„"«(]*)([^\s,;:()–—„”"«»]*)(.*)$/u);
+      const [, przed, tresc, po] = slowo;
+      if (nazwa.length && przed) break;
+      if (!tresc || tresc === '-') { if (nazwa.length || !przed) break; return ''; }
+      if (przed) return '';  // cudzysłów albo nawias przed nazwą: osobna reguła
+      const wielka = /^[\p{Lu}\p{N}]/u.test(tresc);
+      const laczy = nazwa.length && LACZNIK.test(prosto(tresc)) && /^\p{Lu}/u.test(czesci[i + 1] || '') && prosto(tresc) !== 'do';
+      if (wielka || laczy) nazwa.push(tresc);
+      else if (nazwa.length || !PRZED_NAZWA.test(prosto(tresc))) break;
+      if (po && !(!nazwa.length && po === ',')) break;
+    }
+    const wynik = nazwa.join(' ').replace(/^wino\s+/i, '').replace(/(?:\s+rocznik)?(?:\s+(?:19|20)\d\d)?[.!?]*$/i, '').trim();
+    return maNazwe(wynik, pozycje) ? wynik : '';
+  }
+
+  function nazwaZeZdania(zdanie, pozycje) {
+    const poWstepie = nazwaPoWstepie(zdanie, pozycje);
+    if (poWstepie) return poWstepie;
     const m = zdanie.match(/^(.{2,90}?)(?:\s+(?:to|jest)\s|\s+[–—-]\s|,)/u);
     let nazwa = m ? m[1] : '';
-    const wCudzyslowie = zdanie.match(/[„"«]([^„”"«»]{2,80})[”"»]/);
+    const cytat = zdanie.match(/[„"«]([^„”"«»]{2,80})[”"»]/);
+    // „z winnicy „Pod Lasem””: to producent, nie nazwa wina.
+    const wCudzyslowie = cytat && !/(?:winnic|winiarni|producen)\p{L}*\s*$/iu.test(zdanie.slice(0, cytat.index)) ? cytat : null;
     if (/^(?:to|ten|ta|na|w|jest|widoczn\p{L}*|podan\p{L}*|przedstawion\p{L}*)\b/iu.test(zdanie) || (nazwa && /^(?:to|jest)$/i.test(nazwa))) nazwa = wCudzyslowie ? wCudzyslowie[1] : '';
     return nazwa.replace(/^wino\s+(?=[„"\p{Lu}])/iu, '').replace(/\([^)]*\)/g, ' ').replace(/[„”"«»*]/g, '')
       .replace(/(?:\s+rocznik)?(?:\s+(?:19|20)\d\d)?\s*$/i, '').replace(/\s+/g, ' ').trim();
+  }
+
+  const JEDZENIE_I_AROMATY = /^(?:owoc(?:e|u|ow|ami|ach|om)?|ser(?:y|ow|ami|ach|em|om)?|da(?:nie|nia|n|niami|niach|niom)|potraw\p{L}*|przekas\p{L}*|przystawk\p{L}*|deser(?:y|u|ow|em|ami|ach|om)?|mies\p{L}*|wedlin\p{L}*|ryb(?:y|a|ami|ach|om)?|sos(?:y|u|ow|em|ami|ach)?|przypraw\p{L}*|ciast\p{L}*|czekolad\p{L}*|aromat(?:y|u|ow|em|ami|ach)?|nut(?:y|a|e|ami|ach)?|posmak\p{L}*|finisz\p{L}*|koncowk\p{L}*|zakonczeni\p{L}*|akcent(?:y|u|ow|em|ami|ach)?|kwiat(?:y|ow|ami|ach)?|jabl\p{L}*|grusz\p{L}*|brzoskwi\p{L}*|morel\p{L}*|sliw\p{L}*|wisn\p{L}*|czeresn\p{L}*|malin\p{L}*|truskaw\p{L}*|jagod\p{L}*|jezyn\p{L}*|porzecz\p{L}*|cytrus\p{L}*|mel?on\p{L}*|winogron\p{L}*|miod\p{L}*|wanili\p{L}*|orzech\p{L}*|migdal\p{L}*)$/u;
+
+  // Rodzaj z linijki „Profil:”. „Wytrawne sery” i „słodkie owoce” to nie rodzaj wina.
+  function rodzajZProfilu(profil) {
+    for (const zdanie of profil.split(/[.;]/)) {
+      const s = slowa(zdanie);
+      for (let i = 0; i < s.length; i++) {
+        const rodzaj = RODZAJE.find(([, w]) => w.test(s[i].p));
+        if (!rodzaj) continue;
+        const przed = i ? s[i - 1].p : '';
+        if (/^(?:do|z|ze|dla|nie|bez|lekko|delikatnie|subtelnie)$/.test(przed) || JEDZENIE_I_AROMATY.test(przed)) continue;
+        let obce = false;
+        for (const { p } of s.slice(i + 1, i + 4)) {
+          if (/^(?:do|z|ze|o|w|dla|win(?:o|a|em|ie))$/.test(p)) break;
+          if (JEDZENIE_I_AROMATY.test(p) || (rodzaj[0] === 'słodkie' && /^smak/.test(p))) { obce = true; break; }
+        }
+        if (!obce) return rodzaj[0];
+      }
+    }
+    return '';
   }
 
   function profilZTekstu(tekst) {
@@ -352,10 +434,15 @@ const Opis = (() => {
     wynik.szczepy = wynik.szczepy.map(({ wartosc, pewne }) => ({ wartosc, pewne }));
     for (const typ of ['kolor', 'rodzaj', 'rocznik']) wynik[typ] = znajdz(typ);
 
-    const nazwa = pelneZdanie || !OFERTA.test(glowne) ? nazwaZeZdania(glowne) : '';
-    if (nazwa.length >= 2 && nazwa.length <= 80) wynik.nazwa = { wartosc: nazwa, pewne: false };
+    // „Na zdjęciu widać…” ma pierwszeństwo, gdy stoi przed głównym zdaniem.
+    const zeZdjecia = wszystkie.slice(0, nr).filter((t) => NA_ZDJECIU.test(t) && !OFERTA.test(t) && (oWinie(t) || /butelk/i.test(t)));
+    const nazwa = zeZdjecia.map((t) => nazwaPoWstepie(t, pozycje)).find(Boolean)
+      || (pelneZdanie || !OFERTA.test(glowne) ? nazwaZeZdania(glowne, pozycje) : '');
+    if (nazwa.length >= 2 && nazwa.length <= 80 && !samOpis(nazwa)) wynik.nazwa = { wartosc: nazwa, pewne: false };
     const profil = profilZTekstu(tekst);
     if (profil) wynik.profil = { wartosc: profil, pewne: false };
+    const zProfilu = wynik.rodzaj ? '' : rodzajZProfilu(profil);
+    if (zProfilu) wynik.rodzaj = { wartosc: zProfilu, pewne: false };
     return wynik;
   }
 
@@ -370,6 +457,7 @@ const WARTOSCI_OPISU = { kolor: ['czerwone', 'białe', 'różowe', 'inne'], rodz
 let opisOtwarty = false;
 let czytaSchowek = false;
 let propozycje = [];      // wiersze okna: { typ, wartosc, kraj, pewne, zaznaczone }
+let pominietyRegion = null;  // region z innego kraju niż wybrany: { wiersz, kraj }
 
 async function wklejOpis() {
   if (opisOtwarty || czytaSchowek || ekran !== 'form') return;
@@ -416,21 +504,48 @@ function rozpoznajOpis(tekst) {
   const zajete = [...new Set(wszystkie.filter((p) => poleWypelnione(p.typ)).map((p) => p.typ))];
   propozycje = wszystkie.filter((p) => !zajete.includes(p.typ));
   // Region z innego kraju niż wpisany nie pasuje do formularza.
-  if (wpis.kraj) propozycje = propozycje.filter((p) => p.typ !== 'region' || !p.kraj || p.kraj === wpis.kraj);
+  pominietyRegion = null;
+  if (wpis.kraj) pominObcyRegion(wpis.kraj);
+  const braki = ['kraj', 'region', 'szczep', 'kolor', 'rodzaj'].filter((t) => !poleWypelnione(t) && !wszystkie.some((p) => p.typ === t));
+  const tekstBrakow = 'Nie rozpoznano: ' + braki.map((t) => NAZWY_OPISU[t].toLowerCase()).join(', ') + '. Sprawdź na etykiecie i wpisz ręcznie.';
 
   if (!propozycje.length) {
-    $('opis-nic-tekst').textContent = zajete.length
-      ? 'Rozpoznane dane masz już wpisane. Formularz się nie zmienił.'
-      : 'W tekście nie ma danych wina. Formularz się nie zmienił. Skopiuj opis z Google jeszcze raz albo wpisz dane ręcznie.';
+    $('opis-nic-tekst').textContent = pominietyRegion ? 'Nie ma danych do wpisania. Formularz się nie zmienił.'
+      : zajete.length ? 'Rozpoznane dane masz już wpisane. Formularz się nie zmienił.'
+        : 'W tekście nie ma danych wina. Formularz się nie zmienił. Skopiuj opis z Google jeszcze raz albo wpisz dane ręcznie.';
+    $('opis-nic-braki').textContent = tekstBrakow;
+    $('opis-nic-braki').hidden = !wszystkie.length || !braki.length;
+    pokazPominiety('opis-nic-pominiety');
     panelOpisu('nic');
-    if (zajete.length) $('tytul-opisu').textContent = 'Nic do uzupełnienia';
+    if (wszystkie.length) $('tytul-opisu').textContent = 'Nic do uzupełnienia';
     return;
   }
   $('opis-zajete').textContent = 'Bez zmian, bo już wpisane: ' + zajete.map((t) => NAZWY_OPISU[t].toLowerCase()).join(', ') + '.';
   $('opis-zajete').hidden = !zajete.length;
+  $('opis-braki').textContent = tekstBrakow;
+  $('opis-braki').hidden = !braki.length;
   panelOpisu('dane');
   rysujPropozycje();
   $('opis-lista').scrollTop = 0;
+}
+
+function pominObcyRegion(kraj) {
+  // Po powrocie do pasującego kraju pominięty region wraca na listę.
+  if (pominietyRegion && pominietyRegion.wiersz.kraj === kraj) {
+    propozycje.splice(propozycje.findIndex((p) => p.typ === 'kraj') + 1, 0, pominietyRegion.wiersz);
+    pominietyRegion = null;
+  }
+  const obcy = propozycje.find((p) => p.typ === 'region' && p.kraj && p.kraj !== kraj);
+  if (obcy) {
+    propozycje = propozycje.filter((p) => p !== obcy);
+    pominietyRegion = { wiersz: obcy, kraj };
+  } else if (pominietyRegion) pominietyRegion.kraj = kraj;
+}
+
+function pokazPominiety(id) {
+  $(id).hidden = !pominietyRegion;
+  $(id).textContent = pominietyRegion
+    ? `Pominięto region: ${pominietyRegion.wiersz.wartosc} (${pominietyRegion.wiersz.kraj}). Wybrany kraj to ${pominietyRegion.kraj}.` : '';
 }
 
 function odswiezUzupelnij() {
@@ -474,6 +589,7 @@ function rysujPropozycje() {
     wiersz.append(zmien);
     return wiersz;
   }));
+  pokazPominiety('opis-pominiety');
   odswiezUzupelnij();
 }
 
@@ -505,7 +621,7 @@ function zmienPropozycje(p, srodek, zmien) {
       p.zaznaczone = true;
       if (p.typ === 'region') p.kraj = krajPozycji || '';
       // Po zmianie kraju region z innego kraju odpada, tak jak w formularzu.
-      if (p.typ === 'kraj') propozycje = propozycje.filter((x) => x.typ !== 'region' || !x.kraj || x.kraj === nazwa);
+      if (p.typ === 'kraj') pominObcyRegion(nazwa);
     },
   });
 }
@@ -513,6 +629,7 @@ function zmienPropozycje(p, srodek, zmien) {
 function schowajOpis() {
   opisOtwarty = false;
   propozycje = [];
+  pominietyRegion = null;
   $('opis-tekst').value = '';
   $('okno-opisu').hidden = true;
 }

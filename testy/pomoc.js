@@ -222,11 +222,21 @@ async function dodajWino(strona, w) {
   await expect(strona.locator('#ekran-lista')).toBeVisible();
 }
 
-async function dodajDoSprobowania(strona, nazwa, notatka = '') {
+async function dodajZdjecieChce(strona, plik, pole = '#chce-foto') {
+  const przed = await strona.locator('#chce-foto-podglad').getAttribute('src');
+  await strona.locator(pole).setInputFiles(plik);
+  await expect(strona.locator('#chce-foto-podglad')).toBeVisible();
+  await expect(strona.locator('#chce-foto-podglad')).not.toHaveAttribute('src', przed || 'brak');
+  await expect(strona.locator('#chce-zapisz')).toBeEnabled();
+}
+
+// zdjecie: od v1.9.
+async function dodajDoSprobowania(strona, nazwa, notatka = '', zdjecie = null) {
   await strona.click('#z-chce');
   await strona.click('#chce-dodaj');
   await strona.fill('#chce-nazwa', nazwa);
   await strona.fill('#chce-notatka', notatka);
+  if (zdjecie) await dodajZdjecieChce(strona, zdjecie);
   await strona.click('#chce-zapisz');
   await expect(strona.locator('#chce-lista li').filter({ hasText: nazwa })).toBeVisible();
 }
@@ -277,7 +287,7 @@ const daneTestowe = (plik) => fs.readFileSync(path.join(DANE, plik), 'utf8').rep
 const poNumerze = (rekordy) => [...rekordy].sort((a, b) => (a.id < b.id ? -1 : 1));
 
 module.exports = {
-  test, expect, TERAZ, DZIS, przygotujStrone, otworz, otworzPonownie, stanBazy, wina, wino, wstawStareDane, etykieta, dodajZdjecie,
+  test, expect, TERAZ, DZIS, przygotujStrone, otworz, otworzPonownie, stanBazy, wina, wino, wstawStareDane, etykieta, dodajZdjecie, dodajZdjecieChce,
   widacObraz, rozwin, ustawOcene, wybierzZListy, wypelnij, noweWino, dodajWino, dodajDoSprobowania, karta, naLiscie, otworzWpis,
   polaSzczegolow, zapiszKopie, wczytajKopie, daneTestowe, poNumerze,
 };

@@ -1,7 +1,7 @@
 // Tworzy testy/dane: uruchamia prawdziwy kod starszych wersji z historii repozytorium i zapisuje to, co zostawił w bazie.
 // Do zwykłego „npm test” nie jest potrzebny. Uruchom, gdy trzeba dodać dane z nowej wersji:
-//   node testy/przygotuj-dane.js v1.7
-// Bez podania wersji tworzy od nowa v1.3, v1.5 i v1.6.
+//   node testy/przygotuj-dane.js v1.9
+// Bez podania wersji tworzy od nowa v1.3, v1.5, v1.6 i v1.8.
 'use strict';
 const { chromium, devices } = require('@playwright/test');
 const { execFileSync } = require('node:child_process');
@@ -102,7 +102,7 @@ async function zapiszBazy(strona, plik, nazwy) {
   const wersje = process.argv.slice(2);
   const przegladarka = await chromium.launch({ executablePath: process.env.PRZEGLADARKA_TESTOW || undefined });
   try {
-    for (const w of wersje.length ? wersje : ['v1.3', 'v1.5', 'v1.6']) await przygotuj(przegladarka, w);
+    for (const w of wersje.length ? wersje : ['v1.3', 'v1.5', 'v1.6', 'v1.8']) await przygotuj(przegladarka, w);
   } finally {
     await przegladarka.close();
   }

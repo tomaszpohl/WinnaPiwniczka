@@ -317,6 +317,8 @@ legend { padding: 0; margin-bottom: 6px; font-size: 14px; color: var(--szary); }
 
 /* Ustawienia i kopia danych */
 .ikonowy { width: 44px; height: 44px; flex: none; display: flex; align-items: center; justify-content: center; border: 0; background: none; color: var(--zloto); }
+.wersja { flex: none; margin: 12px 16px 0; min-height: 52px; display: flex; align-items: center; justify-content: space-between; gap: 10px; background: var(--karta); border-radius: 14px; padding: 8px 14px; font-size: 16px; }
+.wersja b { font-size: 18px; }
 .kopia-tresc { justify-content: flex-end; }
 .kopia-tresc h2 { margin: 0; font-size: 18px; }
 .kopia-tresc p { margin: 0; font-size: 15px; line-height: 1.45; }
@@ -358,9 +360,14 @@ a.obrys-zloty { min-height: 52px; border-radius: 26px; font-size: 16px; }
 .chce { background: var(--karta); border-radius: 20px; padding: 14px; display: flex; flex-direction: column; gap: 10px; overflow-wrap: anywhere; }
 .chce b { display: block; font-size: 18px; }
 .chce span { display: block; font-size: 14px; color: var(--szary); white-space: pre-wrap; }
+.chce.ze-zdjeciem { flex-direction: row; align-items: flex-start; gap: 14px; }
+.chce img { width: 104px; height: 132px; flex: none; object-fit: cover; }
+.chce-prawa { flex: 1; min-width: 0; min-height: 132px; display: flex; flex-direction: column; justify-content: space-between; gap: 10px; }
 .chce-przyciski { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 8px; }
 .chce-przyciski button { min-height: 48px; border: 1px solid var(--obrys); border-radius: 24px; background: none; font-size: 16px; font-weight: 700; }
 .chce-przyciski button:first-child { border-color: var(--zloto); background: var(--zloto); color: var(--na-zlocie); }
+.chce-gora { align-items: stretch; }
+.chce-gora .rosnie, .chce-gora textarea { flex: 1; }
 .na-dole::before { content: ""; margin-top: auto; }
 .informacja { margin: 0; font-size: 14px; color: var(--szary); }
 

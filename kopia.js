@@ -4,8 +4,9 @@
 
 const Kopia = (() => {
   const APLIKACJA = 'winna-piwniczka';
-  // Format 2 ma listę „Chcę spróbować”. Bez listy zapisujemy 1, który czyta też wersja 1.3.
-  const FORMAT = 2;
+  // 1: bez listy „Chcę spróbować” (czyta go też wersja 1.3). 2: z listą. 3: na liście są zdjęcia.
+  // Zapisujemy najniższy, który wystarcza. Wersja 1.8 odrzuca format 3, zamiast po cichu zgubić zdjęcia.
+  const FORMATY = [1, 2, 3];
 
   function doBase64(bufor) {
     const b = new Uint8Array(bufor);
@@ -26,14 +27,14 @@ const Kopia = (() => {
     const linie = [];
     const linia = (rekord, dane) => linie.push(JSON.stringify({ rekord, dane }) + '\n');
 
-    linia('naglowek', { aplikacja: APLIKACJA, format: chce.length ? FORMAT : 1, utworzono: new Date().toISOString() });
+    linia('naglowek', { aplikacja: APLIKACJA, format: chce.some((p) => p.zdjecieId) ? 3 : chce.length ? 2 : 1, utworzono: new Date().toISOString() });
     wlasne.forEach((w) => linia('wlasna', w));
     wina.forEach((w) => linia('wino', {
       ...w,
       miniatura: w.miniatura && { typ: w.miniatura.typ, dane: doBase64(w.miniatura.dane) },
     }));
     zdjecia.forEach((z) => linia('zdjecie', { ...z, dane: doBase64(z.dane) }));
-    chce.forEach((p) => linia('chce', p));
+    chce.forEach((p) => linia('chce', p.miniatura ? { ...p, miniatura: { typ: p.miniatura.typ, dane: doBase64(p.miniatura.dane) } } : p));
     const ile = { wlasne: wlasne.length, wina: wina.length, zdjecia: zdjecia.length };
     if (chce.length) ile.chce = chce.length;
     linia('koniec', ile);
@@ -97,7 +98,7 @@ const Kopia = (() => {
         wymagaj(dane && typeof dane === 'object');
         if (!naglowek) {
           wymagaj(rekord === 'naglowek' && dane.aplikacja === APLIKACJA);
-          wymagaj(dane.format === 1 || dane.format === FORMAT, 'Ta kopia pochodzi z innej wersji aplikacji. Zaktualizuj aplikację.');
+          wymagaj(FORMATY.includes(dane.format), 'Ta kopia pochodzi z innej wersji aplikacji. Zaktualizuj aplikację.');
           naglowek = true;
         } else if (rekord === 'wino') {
           ile.wina++;
@@ -112,7 +113,14 @@ const Kopia = (() => {
         } else if (rekord === 'chce') {
           ile.chce++;
           wymagaj(typeof dane.id === 'string' && dane.id && napis(dane.nazwa).trim() && typeof dane.utworzono === 'string');
-          chce.set(dane.id, { id: dane.id, nazwa: dane.nazwa, notatka: napis(dane.notatka), utworzono: dane.utworzono });
+          const pozycja = { id: dane.id, nazwa: dane.nazwa, notatka: napis(dane.notatka), utworzono: dane.utworzono };
+          if (dane.zdjecieId) {
+            wymagaj(dane.zdjecieId === dane.id);
+            pozycja.zdjecieId = dane.id;
+            // Wersja 1.8 zapisuje w kopii duże zdjęcie, ale gubi miniaturę. Odtwarzamy ją niżej.
+            pozycja.miniatura = dane.miniatura && typeof dane.miniatura.dane === 'string' ? obraz(dane.miniatura) : null;
+          }
+          chce.set(dane.id, pozycja);
         } else if (rekord === 'koniec') {
           koniec = dane;
         } else {
@@ -132,7 +140,14 @@ const Kopia = (() => {
       wymagaj(zdjecie !== undefined, 'W kopii brakuje zdjęcia. Plik jest uszkodzony.');
       return { wino, zdjecie };
     });
-    return { wpisy, wlasne: [...wlasne.values()], chce: [...chce.values()] };
+    const naListe = [];
+    for (const pozycja of chce.values()) {
+      const zdjecie = pozycja.zdjecieId ? zdjecia.get(pozycja.zdjecieId) : null;
+      wymagaj(zdjecie !== undefined, 'W kopii brakuje zdjęcia. Plik jest uszkodzony.');
+      if (zdjecie && !pozycja.miniatura) pozycja.miniatura = await miniaturaZeZdjecia(zdjecie, miniaturaListy) || { typ: zdjecie.typ, dane: zdjecie.dane };
+      naListe.push({ pozycja, zdjecie });
+    }
+    return { wpisy, wlasne: [...wlasne.values()], chce: naListe };
   }
 
   /* ---------- porównanie ---------- */
@@ -161,10 +176,17 @@ const Kopia = (() => {
     const obecneZdjecia = new Map(zdjecia.map((z) => [z.id, z]));
     const obecne = new Map(wina.map((w) => [w.id, { wino: w, zdjecie: w.zdjecieId ? obecneZdjecia.get(w.zdjecieId) : null }]));
 
-    const wynik = { nowe: [], rozne: [], pominiete: 0, wlasne: [], chce: [] };
+    const wynik = { nowe: [], rozne: [], pominiete: 0, wlasne: [], chce: [], zdjeciaChce: [] };
     // Pozycji z listy nie da się edytować, więc ten sam numer to ta sama pozycja.
-    const naLiscie = new Set(chce.map((p) => p.id));
-    wynik.chce = kopia.chce.filter((p) => !naLiscie.has(p.id));
+    // Jedyna możliwa różnica: zdjęcie jest tylko w kopii. Wtedy je dodajemy.
+    const naLiscie = new Map(chce.map((p) => [p.id, p]));
+    for (const { pozycja, zdjecie } of kopia.chce) {
+      const obecna = naLiscie.get(pozycja.id);
+      if (!obecna) wynik.chce.push({ pozycja, zdjecie });
+      else if (zdjecie && !obecna.zdjecieId) {
+        wynik.zdjeciaChce.push({ pozycja: { ...obecna, zdjecieId: pozycja.zdjecieId, miniatura: pozycja.miniatura }, zdjecie });
+      }
+    }
     for (const wpis of kopia.wpisy) {
       const stary = obecne.get(wpis.wino.id);
       if (!stary) { wynik.nowe.push(wpis); continue; }
@@ -401,13 +423,14 @@ async function wczytajZPliku() {
       komunikatKopii('Zapisuję…');
     }
 
-    await Baza.scal({ nowe: wynik.nowe, zastapione, wlasne: wynik.wlasne, chce: wynik.chce });
+    await Baza.scal({ nowe: wynik.nowe, zastapione, wlasne: wynik.wlasne, chce: [...wynik.chce, ...wynik.zdjeciaChce] });
     if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
     wlasne = await Baza.wlasne();
     await pokazListe();
     await pokazChce();
     const naListe = wynik.chce.length ? ` Na listę „Chcę spróbować”: ${wynik.chce.length}.` : '';
-    komunikatKopii(`Wczytano kopię. Dodane: ${wynik.nowe.length}. Zastąpione: ${zastapione.length}. Pominięte: ${pominiete}.${naListe}`);
+    const zdjecia = wynik.zdjeciaChce.length ? ` Dodane zdjęcia na liście „Chcę spróbować”: ${wynik.zdjeciaChce.length}.` : '';
+    komunikatKopii(`Wczytano kopię. Dodane: ${wynik.nowe.length}. Zastąpione: ${zastapione.length}. Pominięte: ${pominiete}.${naListe}${zdjecia}`);
   } catch (blad) {
     console.error(blad);
     const powod = blad instanceof Kopia.ZlyPlik ? blad.message

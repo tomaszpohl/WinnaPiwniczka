@@ -1,5 +1,8 @@
 'use strict';
 
+// Numer działającej wersji: z adresu, pod którym przeglądarka uruchomiła ten plik (index.html, „?v=”).
+const WERSJA_APLIKACJI = new URL(document.currentScript.src).searchParams.get('v');
+
 const $ = (id) => document.getElementById(id);
 const POLA_TEKSTOWE = ['nazwa', 'data', 'notatka', 'producent', 'rocznik', 'cena', 'miejsce', 'profil'];
 const GWIAZDA = 'M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6-4.9-4.6 6.6-.8z';
@@ -452,7 +455,7 @@ async function usun() {
 
 /* ---------- formularz ---------- */
 
-// Bez argumentów: nowe wino. edytowany: { wino, zdjecie }. zListy: „Spróbowałem”.
+// Bez argumentów: nowe wino. edytowany: { wino, zdjecie }. zListy: { pozycja, zdjecie, miniatura } dla „Spróbowałem”.
 // ponownie: { wino, zdjecie } dla „Piję ponownie”. szkic: formularz przywrócony po zamknięciu aplikacji.
 function otworzFormularz({ edytowany = null, zListy = null, ponownie = null, szkic = null } = {}) {
   const w = edytowany && edytowany.wino;
@@ -463,7 +466,8 @@ function otworzFormularz({ edytowany = null, zListy = null, ponownie = null, szk
     kolor: (w && w.kolor) || '', rodzaj: (w && w.rodzaj) || '',
     zdjecie: edytowany ? edytowany.zdjecie : null, miniatura: w ? w.miniatura : null,
     noweZdjecie: 0, numerZdjecia: 0, czytaZdjecie: false,
-    chceId: zListy ? zListy.id : null,
+    chceId: zListy ? zListy.pozycja.id : null,
+    chceZdjecie: Boolean(zListy && zListy.miniatura),  // zdjęcie też przyszło z listy
     zrodloId: ponownie ? ponownie.wino.id : null,  // „Piję ponownie”: skąd są dane
     sprawdzRocznik: false,
     szkicJest: false, szkicZawsze: false, szkicZdjecie: 0,
@@ -472,8 +476,10 @@ function otworzFormularz({ edytowany = null, zListy = null, ponownie = null, szk
   if (w) for (const p of POLA_TEKSTOWE) $(p).value = w[p] || '';
   else $('data').value = dzisiaj();
   if (zListy) {
-    $('nazwa').value = zListy.nazwa;
-    $('notatka').value = zListy.notatka;
+    $('nazwa').value = zListy.pozycja.nazwa;
+    $('notatka').value = zListy.pozycja.notatka;
+    wpis.miniatura = zListy.miniatura;
+    przejmijZdjecie(zListy.zdjecie);
   }
   if (ponownie) przeniesDane(ponownie);
   wpis.stanPoczatkowy = stan();
@@ -503,9 +509,14 @@ function przeniesDane({ wino, zdjecie }) {
   for (const p of ['kraj', 'region', 'kolor', 'rodzaj']) wpis[p] = wino[p] || '';
   wpis.szczepy = [...(wino.szczepy || [])];
   wpis.miniatura = wino.miniatura || null;
+  przejmijZdjecie(zdjecie);
+}
+
+// Nowy wpis dostaje własną kopię zdjęcia. Wspólne dla „Piję ponownie” i „Spróbowałem”.
+function przejmijZdjecie(zdjecie) {
   if (!zdjecie) return;
   wpis.zdjecie = zdjecie;
-  wpis.noweZdjecie = wpis.numerZdjecia = 1;  // nowy wpis dostaje własną kopię zdjęcia
+  wpis.noweZdjecie = wpis.numerZdjecia = 1;
 }
 
 function wypelnijZeSzkicu(szkic) {
@@ -523,7 +534,7 @@ function wypelnijZeSzkicu(szkic) {
 function pokazInformacje(zeSzkicu) {
   const teksty = [
     zeSzkicu && 'Przywrócono niezapisany wpis.',
-    wpis.chceId && 'Nazwa i notatka przeniesione z listy. Po zapisaniu wino zniknie z „Chcę spróbować”. Po „Anuluj” zostanie na liście.',
+    wpis.chceId && (wpis.chceZdjecie ? 'Nazwa, notatka i zdjęcie' : 'Nazwa i notatka') + ' przeniesione z listy. Po zapisaniu wino zniknie z „Chcę spróbować”. Po „Anuluj” zostanie na liście.',
     wpis.zrodloId && 'Dane wina i zdjęcie przeniesione z wcześniejszego wpisu. Tamten wpis się nie zmieni.',
   ].filter(Boolean);
   $('informacja').textContent = teksty.join(' ');
@@ -709,6 +720,46 @@ function zmniejsz(img, bok, jakosc) {
   });
 }
 
+const MINIATURA = 240;  // „Moje wina”
+// „Chcę spróbować” pokazuje zdjęcie 104 × 132 px. Miniatura wypełnia je ostro na ekranie o gęstości 3.
+const miniaturaListy = (img) => Math.max(img.naturalWidth, img.naturalHeight)
+  * Math.max(312 / img.naturalWidth, 396 / img.naturalHeight);
+
+// Duże zdjęcie i miniatura z pliku. bok: liczba albo funkcja, która policzy ją z obrazu.
+async function obrazyZPliku(plik, bok) {
+  const adres = URL.createObjectURL(plik);
+  try {
+    const img = new Image();
+    img.src = adres;
+    await img.decode();
+    const duze = await zmniejsz(img, 1600, 0.85);
+    return { duze, male: await malyObraz(img, bok) };
+  } finally {
+    URL.revokeObjectURL(adres);
+  }
+}
+
+async function malyObraz(img, bok) {
+  const { typ, dane } = await zmniejsz(img, typeof bok === 'function' ? bok(img) : bok, 0.8);
+  return { typ, dane };
+}
+
+// Miniatura z zapisanego dużego zdjęcia. null, gdy obrazu nie da się odczytać.
+async function miniaturaZeZdjecia(zdjecie, bok) {
+  const adres = URL.createObjectURL(new Blob([zdjecie.dane], { type: zdjecie.typ }));
+  try {
+    const img = new Image();
+    img.src = adres;
+    await img.decode();
+    return await malyObraz(img, bok);
+  } catch (blad) {
+    console.error(blad);
+    return null;
+  } finally {
+    URL.revokeObjectURL(adres);
+  }
+}
+
 // Aparat i galeria to dwa osobne pola pliku.
 async function wybranoZdjecie(e) {
   const plik = e.target.files[0];
@@ -723,24 +774,18 @@ async function wybranoZdjecie(e) {
   $('blad-foto').hidden = true;
   $('foto-opis').textContent = 'Wczytuję…';
 
-  const adres = URL.createObjectURL(plik);
   try {
-    const img = new Image();
-    img.src = adres;
-    await img.decode();
-    const duze = await zmniejsz(img, 1600, 0.85);
-    const male = await zmniejsz(img, 240, 0.8);
+    const { duze, male } = await obrazyZPliku(plik, MINIATURA);
     if (!aktualne()) return;
     tenWpis.zdjecie = duze;
     tenWpis.noweZdjecie = numer;
-    tenWpis.miniatura = { typ: male.typ, dane: male.dane };
+    tenWpis.miniatura = male;
   } catch (blad) {
     console.error(blad);
     if (!aktualne()) return;
     $('blad-foto').textContent = 'Nie udało się odczytać zdjęcia.';
     $('blad-foto').hidden = false;
   } finally {
-    URL.revokeObjectURL(adres);
     if (aktualne()) {
       tenWpis.czytaZdjecie = false;
       $('zapisz').disabled = false;
@@ -751,21 +796,21 @@ async function wybranoZdjecie(e) {
 }
 
 function pokazZdjecie() {
-  const podglad = $('foto-podglad');
-  if (podglad.src) URL.revokeObjectURL(podglad.src);
-  podglad.removeAttribute('src');
   // Gdy brakuje dużego zdjęcia, pokazujemy miniaturę.
   const obraz = wpis.zdjecie || wpis.miniatura;
-  const jest = Boolean(obraz);
-  podglad.hidden = !jest;
-  $('foto-przycisk').classList.toggle('ma-zdjecie', jest);
-  if (jest) {
-    podglad.src = URL.createObjectURL(new Blob([obraz.dane], { type: obraz.typ }));
-    $('foto-opis').textContent = 'Zrób nowe';
-  } else {
-    $('foto-opis').textContent = 'Zrób zdjęcie';
-  }
-  $('z-opisu').hidden = !jest;
+  pokazPodglad('', obraz);
+  $('z-opisu').hidden = !obraz;
+}
+
+// przedrostek: '' to formularz wina, 'chce-' to „Chcę spróbować”.
+function pokazPodglad(przedrostek, obraz) {
+  const podglad = $(przedrostek + 'foto-podglad');
+  if (podglad.src) URL.revokeObjectURL(podglad.src);
+  podglad.removeAttribute('src');
+  podglad.hidden = !obraz;
+  $(przedrostek + 'foto-przycisk').classList.toggle('ma-zdjecie', Boolean(obraz));
+  if (obraz) podglad.src = URL.createObjectURL(new Blob([obraz.dane], { type: obraz.typ }));
+  $(przedrostek + 'foto-opis').textContent = obraz ? 'Zrób nowe' : 'Zrób zdjęcie';
 }
 
 /* ---------- zapis ---------- */
@@ -1143,6 +1188,7 @@ function dopasujWysokosc(zdarzenie) {
 
 async function start() {
   history.replaceState({ e: 'lista' }, '');
+  $('wersja').textContent = WERSJA_APLIKACJI;
   zbudujGwiazdki();
 
   $('dodaj').addEventListener('click', () => otworzFormularz());
@@ -1252,6 +1298,7 @@ async function start() {
     for (const id of ['dodaj', 'z-wina', 'z-chce', 'chce-dodaj']) $(id).disabled = false;
     $('ustawienia').disabled = false;
     try { await przywrocSzkic(); } catch (blad) { console.error(blad); }
+    try { await przywrocSzkicChce(); } catch (blad) { console.error(blad); }
   } catch (blad) {
     console.error(blad);
     $('blad-bazy').textContent = 'Nie można otworzyć zapisu na telefonie. Sprawdź, czy to nie tryb prywatny.';

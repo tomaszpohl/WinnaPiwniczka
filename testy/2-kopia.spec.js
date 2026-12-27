@@ -192,7 +192,7 @@ test.describe('zły plik jest odrzucany w całości', () => {
   });
 });
 
-for (const wersja of ['v1.3', 'v1.5', 'v1.6']) {
+for (const wersja of ['v1.3', 'v1.5', 'v1.6', 'v1.8']) {
   test(`kopia z ${wersja} wczytuje się w obecnej aplikacji`, async ({ page, drugi }) => {
     const stare = (await wstawStareDane(drugi, `baza-${wersja}.json`)).bazy['winna-piwniczka'].magazyny;
     await otworz(page);
@@ -238,6 +238,101 @@ test('format pliku: 1 bez listy „Chcę spróbować”, 2 z listą; szkicu w ko
   const kopia = await zapiszKopie(page);
   expect(format(kopia.tresc)).toBe(2);
   expect(kopia.tresc.trimEnd().split('\n').map((l) => JSON.parse(l).rekord)).toEqual(['naglowek', 'wino', 'chce', 'koniec']);
+});
+
+test.describe('zdjęcia w „Chcę spróbować” (Ogólne 46)', () => {
+  const linie = (tresc) => tresc.trimEnd().split('\n').map((l) => JSON.parse(l));
+  const plik = (rekordy) => rekordy.map((r) => JSON.stringify(r)).join('\n') + '\n';
+
+  async function zeZdjeciem(strona) {
+    await otworz(strona);
+    await dodajWino(strona, { nazwa: 'Srebrna Sowa', zdjecie: await etykieta(strona) });
+    await dodajDoSprobowania(strona, 'Szary Zając', 'z polecenia', await etykieta(strona, '#23395b', 900, 1200));
+    await dodajDoSprobowania(strona, 'Modra Łódka');
+    await strona.click('#z-wina');
+  }
+
+  test('kopia ma format 3 i odtwarza zdjęcia w pustej aplikacji', async ({ page, drugi }) => {
+    await zeZdjeciem(page);
+    const kopia = await zapiszKopie(page);
+    expect(linie(kopia.tresc)[0].dane.format).toBe(3);
+    await otworz(drugi);
+    await wczytajKopie(drugi, kopia.tresc);
+    await expect(komunikat(drugi)).toHaveText('Wczytano kopię. Dodane: 1. Zastąpione: 0. Pominięte: 0. Na listę „Chcę spróbować”: 2.');
+    await porownajBazy(drugi, (await stanBazy(page)).magazyny);
+    await drugi.click('#do-listy');
+    await drugi.click('#z-chce');
+    await widacObraz(drugi.getByAltText('Etykieta Szary Zając'));
+    // Drugie wczytanie niczego nie dubluje.
+    await drugi.click('#z-wina');
+    await wczytajKopie(drugi, kopia.tresc);
+    await expect(komunikat(drugi)).toHaveText('Wczytano kopię. Dodane: 0. Zastąpione: 0. Pominięte: 1.');
+    await porownajBazy(drugi, (await stanBazy(page)).magazyny);
+  });
+
+  test('bez zdjęć na liście plik ma format 2 i takie same pola jak w v1.8', async ({ page }) => {
+    await otworz(page);
+    await dodajDoSprobowania(page, 'Szary Zając', 'polecony przez sąsiadkę');
+    await page.click('#z-wina');
+    const nowa = linie((await zapiszKopie(page)).tresc);
+    const stara = linie(daneTestowe('kopia-v1.8.txt'));
+    expect(nowa[0].dane.format).toBe(stara[0].dane.format);
+    const pozycja = (rekordy) => rekordy.find((r) => r.rekord === 'chce').dane;
+    expect(Object.keys(pozycja(nowa))).toEqual(Object.keys(pozycja(stara)));
+  });
+
+  test('kopia zrobiona w v1.8 po powrocie: miniatura odtwarza się z dużego zdjęcia', async ({ page, drugi }) => {
+    await zeZdjeciem(page);
+    // Tak zapisuje v1.8: format 2, a zamiast danych miniatury pusty obiekt.
+    const rekordy = linie((await zapiszKopie(page)).tresc);
+    rekordy[0].dane.format = 2;
+    rekordy.find((r) => r.rekord === 'chce' && r.dane.miniatura).dane.miniatura.dane = {};
+    await otworz(drugi);
+    await wczytajKopie(drugi, plik(rekordy));
+    await expect(komunikat(drugi)).toContainText('Na listę „Chcę spróbować”: 2.');
+    await drugi.click('#do-listy');
+    await drugi.click('#z-chce');
+    const obraz = drugi.getByAltText('Etykieta Szary Zając');
+    await widacObraz(obraz);
+    expect(await obraz.evaluate((i) => [i.naturalWidth, i.naturalHeight])).toEqual([312, 416]);
+  });
+
+  test('pozycja bez zdjęcia dostaje je z kopii, a pozycja ze zdjęciem nie traci go', async ({ page, drugi }) => {
+    await zeZdjeciem(page);
+    const wzor = (await stanBazy(page)).magazyny;
+    const pelna = (await zapiszKopie(page)).tresc;
+    // Ta sama lista bez zdjęć, np. po wczytaniu starszą wersją.
+    const bez = linie(pelna);
+    bez[0].dane.format = 2;
+    const { id } = bez.find((r) => r.rekord === 'chce' && r.dane.zdjecieId).dane;
+    const okrojone = bez.filter((r) => !(r.rekord === 'zdjecie' && r.dane.id === id));
+    for (const r of okrojone) if (r.rekord === 'chce') { delete r.dane.zdjecieId; delete r.dane.miniatura; }
+    okrojone[okrojone.length - 1].dane.zdjecia--;
+
+    await wczytajKopie(page, plik(okrojone));
+    await expect(komunikat(page)).toHaveText('Wczytano kopię. Dodane: 0. Zastąpione: 0. Pominięte: 1.');
+    await porownajBazy(page, wzor);
+
+    await otworz(drugi);
+    await wczytajKopie(drugi, plik(okrojone));
+    await expect(komunikat(drugi)).toContainText('Na listę „Chcę spróbować”: 2.');
+    await wczytajKopie(drugi, pelna);
+    await expect(komunikat(drugi)).toHaveText('Wczytano kopię. Dodane: 0. Zastąpione: 0. Pominięte: 1. Dodane zdjęcia na liście „Chcę spróbować”: 1.');
+    await porownajBazy(drugi, wzor);
+  });
+
+  test('plik bez zdjęcia pozycji jest odrzucany w całości', async ({ page, drugi }) => {
+    await zeZdjeciem(page);
+    const rekordy = linie((await zapiszKopie(page)).tresc);
+    const { id } = rekordy.find((r) => r.rekord === 'chce' && r.dane.zdjecieId).dane;
+    const uszkodzone = rekordy.filter((r) => !(r.rekord === 'zdjecie' && r.dane.id === id));
+    uszkodzone[uszkodzone.length - 1].dane.zdjecia--;
+    await otworz(drugi);
+    await wczytajKopie(drugi, plik(uszkodzone));
+    await expect(komunikat(drugi)).toHaveText('Nie wczytano kopii. W kopii brakuje zdjęcia. Plik jest uszkodzony.');
+    const { wina, chce, zdjecia } = (await stanBazy(drugi)).magazyny;
+    expect([wina, chce, zdjecia]).toEqual([[], [], []]);
+  });
 });
 
 test('przypomnienie o kopii: od 5 wpisów, znika po kopii, liczy od nowa', async ({ page }) => {

@@ -359,3 +359,45 @@ test.describe('okno i formularz', () => {
     expect((await rozpoznane(page)).pewne.Szczep).toEqual(['Zmyślak']);
   });
 });
+
+test.describe('nazwa z opisu szczepu i ze skrótem „St.” (Ogólne 44)', () => {
+  const nazwa = (strona, opis) => strona.evaluate((t) => { const { nazwa: n } = Opis.rozpoznaj(t); return n && n.wartosc; }, opis);
+
+  // Układ zdań jak w prawdziwych opisach, treść zmyślona.
+  const SZCZEPY_BEZ_NAZWY = {
+    'spoza listy, „to rzadka, czerwona odmiana”': 'Zmyślak Karmazynowy to rzadka, czerwona odmiana winorośli typu testowego (z barwnym miąższem, a nie tylko skórką), wyhodowana w 1901 roku we Włoszech przez Jana Zmyślonego ze skrzyżowania Zmyślak Mały i Merlot. Daje wina o ciemnej barwie. [[1](https://przyklad.pl/a)]\nStyl wina i smak\n\n* Aromaty: czarna wiśnia, jeżyna.',
+    '„to jeden z najważniejszych … szczepów”': 'Trincadeira (w dolinie Douro znana też jako tinta amarela) to jeden z najbardziej zmyślonych czerwonych szczepów winorośli testowej (Vitis testowa) pochodzących z Portugalii. [[1](https://przyklad.pl/b)]\n* Zastosowanie: przede wszystkim wina czerwone wytrawne.',
+    'przecinek w nawiasie': 'Trincadeira (w Douro, Dão znana jako Tinta Amarela) to czerwona odmiana winorośli z Portugalii.',
+    '„jest białą odmianą”': 'Riesling jest białą odmianą winorośli, z której powstają wina wytrawne.',
+    '„pochodzący z …”': 'Merlot (dawniej Merlau, Bigney) to popularny, pochodzący z Francji szczep winorośli na wina czerwone.',
+    'druga nazwa po przecinku': 'Tinta Amarela, znana też jako Trincadeira, to szczep dający czerwone wino.',
+  };
+  for (const [uklad, opis] of Object.entries(SZCZEPY_BEZ_NAZWY)) {
+    test(`opis szczepu bez nazwy: ${uklad}`, async ({ page }) => { expect(await nazwa(page, opis)).toBeNull(); });
+  }
+
+  const WINA_Z_NAZWA = {
+    'Riesling Srebrna Sowa': 'Riesling Srebrna Sowa to białe wino ze szczepu Riesling.',
+    'Srebrna Sowa Trincadeira': 'Srebrna Sowa Trincadeira to portugalskie czerwone wino z odmiany Trincadeira.',
+    'Modra Łódka': 'Modra Łódka to kupaż szczepów Merlot i Syrah, czerwone wino z Francji.',
+    'Szary Zając': 'Szary Zając to półwytrawny riesling, szczep popularny w Niemczech. To białe wino.',
+    'Srebrna Sowa': 'To Srebrna Sowa, czerwone wino ze szczepu Merlot.',
+    'Srebrna Sowa Muscaris': 'Na zdjęciu znajduje się polskie białe wino [Srebrna Sowa Muscaris](https://przyklad.pl/c) z rocznika 2019, wyprodukowane przez Winnicę Zmyśloną.\n* Szczep i styl. Jednoszczepowe wino ze szczepu Muscaris (krzyżówka odmian Solaris i Muskat).',
+    'Riesling Feinherb Zmyślater St. Marcin Mosel': 'Na zdjęciu widać Riesling Feinherb Zmyślater St. Marcin Mosel – białe, półwytrawne wino z niemieckiego regionu Mozeli, znane w Polsce m.in. z oferty sklepu (Winnica Testowa).\nWinnica Testowa +2',
+  };
+  for (const [oczekiwana, opis] of Object.entries(WINA_Z_NAZWA)) {
+    test(`opis wina z nazwą: ${oczekiwana}`, async ({ page }) => { expect(await nazwa(page, opis)).toBe(oczekiwana); });
+  }
+
+  test('„Wklej opis” ze szczepem: w oknie nie ma nazwy, a reszta danych jest', async ({ page }) => {
+    await wklej(page, SZCZEPY_BEZ_NAZWY['przecinek w nawiasie']);
+    const dane = await rozpoznane(page);
+    expect({ ...dane.pewne, ...dane.niepewne }).toMatchObject({ Kraj: 'Portugalia', Szczep: ['Trincadeira'], Kolor: 'czerwone' });
+    expect({ ...dane.pewne, ...dane.niepewne }).not.toHaveProperty('Nazwa');
+  });
+
+  test('szczep w nazwie ze „St.” jest nadal pewny', async ({ page }) => {
+    await wklej(page, WINA_Z_NAZWA['Riesling Feinherb Zmyślater St. Marcin Mosel']);
+    expect((await rozpoznane(page)).pewne).toMatchObject({ Kraj: 'Niemcy', Region: 'Mozela', Szczep: ['Riesling'], Kolor: 'białe', Rodzaj: 'półwytrawne' });
+  });
+});

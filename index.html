@@ -10,7 +10,7 @@
   <link rel="icon" href="ikona-192.png">
   <link rel="apple-touch-icon" href="ikona-180.png">
   <meta name="apple-mobile-web-app-title" content="Winna piwniczka">
-  <link rel="stylesheet" href="style.css?v=1.8">
+  <link rel="stylesheet" href="style.css?v=1.9">
 </head>
 <body>
 
@@ -213,14 +213,30 @@
     </header>
     <form id="chce-form" class="tresc na-dole" novalidate autocomplete="off">
       <p id="chce-alert" class="alert" role="alert" hidden></p>
-      <div class="pole" id="chce-p-nazwa">
-        <label for="chce-nazwa">Nazwa *</label>
-        <input id="chce-nazwa" type="text" aria-describedby="chce-b-nazwa">
-      </div>
-      <p id="chce-b-nazwa" class="blad" hidden>Wpisz nazwę wina.</p>
-      <div class="pole">
-        <label for="chce-notatka">Notatka</label>
-        <textarea id="chce-notatka" rows="2"></textarea>
+      <p id="chce-informacja" class="informacja" hidden>Przywrócono niezapisaną pozycję.</p>
+      <div class="gora chce-gora">
+        <div class="kolumna">
+          <button type="button" id="chce-foto-przycisk" class="foto">
+            <img id="chce-foto-podglad" alt="" hidden>
+            <svg aria-hidden="true" width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8a2 2 0 0 1 2-2h2.5L9 4h6l1.5 2H19a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><circle cx="12" cy="12.5" r="3.5"></circle></svg>
+            <span id="chce-foto-opis">Zrób zdjęcie</span>
+          </button>
+          <button type="button" id="chce-foto-galeria" class="galeria">Wybierz z galerii</button>
+          <input type="file" id="chce-aparat" accept="image/*" capture="environment" hidden>
+          <input type="file" id="chce-foto" accept="image/*" hidden>
+          <p id="chce-blad-foto" class="blad" role="alert" hidden>Nie udało się odczytać zdjęcia.</p>
+        </div>
+        <div class="kolumna">
+          <div class="pole" id="chce-p-nazwa">
+            <label for="chce-nazwa">Nazwa *</label>
+            <input id="chce-nazwa" type="text" aria-describedby="chce-b-nazwa">
+          </div>
+          <p id="chce-b-nazwa" class="blad" hidden>Wpisz nazwę wina.</p>
+          <div class="pole rosnie">
+            <label for="chce-notatka">Notatka</label>
+            <textarea id="chce-notatka" rows="3"></textarea>
+          </div>
+        </div>
       </div>
     </form>
     <footer class="stopka">
@@ -249,6 +265,7 @@
       <h1 id="tytul-ustawien">Ustawienia</h1>
       <button type="button" id="do-listy" class="tekstowy">Lista</button>
     </header>
+    <p class="wersja"><span>Wersja aplikacji</span><b id="wersja"></b></p>
     <div class="tresc kopia-tresc">
       <p id="komunikat" role="status" hidden></p>
       <h2>Kopia danych</h2>
@@ -372,7 +389,7 @@
   <div id="potwierdz-chce" class="zaslona" hidden>
     <div class="okno" role="dialog" aria-modal="true" aria-labelledby="tytul-usun-chce">
       <h2 id="tytul-usun-chce"></h2>
-      <p>Pozycja i notatka znikną. Tego nie da się cofnąć.</p>
+      <p id="opis-usun-chce"></p>
       <p id="blad-usun-chce" class="blad" role="alert" hidden>Nie udało się usunąć. Spróbuj jeszcze raz.</p>
       <button type="button" id="chce-usun-tak" class="glowny czerwony">Usuń z listy</button>
       <button type="button" id="chce-usun-nie" class="drugi">Anuluj</button>
@@ -388,12 +405,12 @@
     </div>
   </div>
 
-  <script src="listy.js?v=1.8"></script>
-  <script src="baza.js?v=1.8"></script>
-  <script src="kopia.js?v=1.8"></script>
-  <script src="chce.js?v=1.8"></script>
-  <script src="szkic.js?v=1.8"></script>
-  <script src="opis.js?v=1.8"></script>
-  <script src="aplikacja.js?v=1.8"></script>
+  <script src="listy.js?v=1.9"></script>
+  <script src="baza.js?v=1.9"></script>
+  <script src="kopia.js?v=1.9"></script>
+  <script src="chce.js?v=1.9"></script>
+  <script src="szkic.js?v=1.9"></script>
+  <script src="opis.js?v=1.9"></script>
+  <script src="aplikacja.js?v=1.9"></script>
 </body>
 </html>

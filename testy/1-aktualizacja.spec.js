@@ -4,7 +4,7 @@ const {
   test, expect, otworz, stanBazy, wino, wstawStareDane, etykieta, widacObraz, rozwin, naLiscie, otworzWpis, polaSzczegolow, dodajWino,
 } = require('./pomoc');
 
-for (const wersja of ['v1.3', 'v1.5', 'v1.6']) {
+for (const wersja of ['v1.3', 'v1.5', 'v1.6', 'v1.8']) {
   test.describe('dane z ' + wersja, () => {
     let stare;
     test.beforeEach(async ({ page }) => {
@@ -71,8 +71,8 @@ for (const wersja of ['v1.3', 'v1.5', 'v1.6']) {
   });
 }
 
-test('szkic z v1.6 wraca po aktualizacji i można go zapisać', async ({ page }) => {
-  await wstawStareDane(page, 'szkic-v1.6.json');
+for (const wersja of ['v1.6', 'v1.8']) test(`szkic z ${wersja} wraca po aktualizacji i można go zapisać`, async ({ page }) => {
+  await wstawStareDane(page, `szkic-${wersja}.json`);
   await otworz(page);
   await expect(page.locator('#ekran-form')).toBeVisible();
   await expect(page.locator('#informacja')).toContainText('Przywrócono niezapisany wpis.');

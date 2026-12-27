@@ -195,7 +195,7 @@ const Opis = (() => {
 
   /* ---------- podział na zdania ---------- */
 
-  const SKROTY = /(?:^|[\s(])(?:m\.\s?in|np|ok|tzw|tj|św|im|ul|nr|r|w|prof|dr|min|maks|proc)\.$/i;
+  const SKROTY = /(?:^|[\s(])(?:m\.\s?in|np|ok|tzw|tj|św|im|ul|nr|r|w|prof|dr|min|maks|proc|st)\.$/i;
 
   function zdania(tekst) {
     const wynik = [];
@@ -348,6 +348,18 @@ const Opis = (() => {
     return false;
   }
 
+  // „X to czerwona odmiana winorośli”, „X to jeden z najważniejszych szczepów”: opis szczepu, a nie wina.
+  // „X to wino ze szczepu…”, „X to kupaż szczepów…” i „X to riesling, szczep…” to nadal opis wina.
+  function opisSzczepu(zdanie, pozycje) {
+    const m = zdanie.replace(/\([^)]*\)/g, ' ').match(/(?:^|\s)(?:to(?:\s+jest)?|jest)\s+(.*?)(?<!\p{L})(?:szczep(?:em|y|ów|ami)?|odmian(?:a|ą|y|ami)?)(?!\p{L})/iu);
+    if (!m) return false;
+    // „jeden z…” i „pochodzący z…” nie mówią, z czego jest wino.
+    const s = slowa(m[1].replace(/(?<!\p{L})(?:jed(?:en|na|ną|nym)|pochodząc\p{L}*|wywodząc\p{L}*\s+się)\s+ze?\s/giu, ' '));
+    const szczepy = pozycje.filter((p) => p.typ === 'szczep');
+    return !s.some(({ p }, i) => /^(?:win(?:o|a|em|u|ie|om|ami|ach)?|kupaz\p{L}*|cuvee|butelk\p{L}*|z|ze|o|od)$/u.test(p)
+      || szczepy.some((x) => x.wzor.every((w, k) => s[i + k] && w.test(s[i + k].p))));
+  }
+
   // Nazwa po „To…” albo „Na zdjęciu widać…”: pierwsze słowa pisane wielką literą.
   function nazwaPoWstepie(zdanie, pozycje) {
     const poczatek = zdanie.match(NA_ZDJECIU) || zdanie.match(TO_WINO);
@@ -475,7 +487,7 @@ const Opis = (() => {
     // „Na zdjęciu widać…” ma pierwszeństwo, gdy stoi przed głównym zdaniem.
     const zeZdjecia = wszystkie.slice(0, nr).filter((t) => NA_ZDJECIU.test(t) && !OFERTA.test(t) && (oWinie(t) || /butelk/i.test(t)));
     const nazwa = zeZdjecia.map((t) => nazwaPoWstepie(t, pozycje)).find(Boolean)
-      || (pelneZdanie || !OFERTA.test(glowne) ? nazwaZeZdania(glowne, pozycje) : '');
+      || (!opisSzczepu(glowne, pozycje) && (pelneZdanie || !OFERTA.test(glowne)) ? nazwaZeZdania(glowne, pozycje) : '');
     if (nazwa.length >= 2 && nazwa.length <= 80 && !samOpis(nazwa)) wynik.nazwa = { wartosc: nazwa, pewne: false };
     const profil = profilZTekstu(tekst);
     if (profil) wynik.profil = { wartosc: profil, pewne: false };

@@ -57,8 +57,17 @@ const Baza = (() => {
     wlasne: () => transakcja(['wlasne'], 'readonly', (t) => t.objectStore('wlasne').getAll()),
     zdjecia: () => transakcja(['zdjecia'], 'readonly', (t) => t.objectStore('zdjecia').getAll()),
     chce: () => transakcja(['chce'], 'readonly', (t) => t.objectStore('chce').getAll()),
-    dodajChce: (pozycja) => transakcja(['chce'], 'readwrite', (t) => { t.objectStore('chce').add(pozycja); }),
-    usunChce: (id) => transakcja(['chce'], 'readwrite', (t) => { t.objectStore('chce').delete(id); }),
+    chcePozycja: (id) => transakcja(['chce'], 'readonly', (t) => t.objectStore('chce').get(id)),
+    // Zdjęcie pozycji leży w „zdjecia” pod numerem pozycji, a zdjęcie wpisu pod numerem wpisu.
+    dodajChce: (pozycja, zdjecie) => transakcja(['chce', 'zdjecia'], 'readwrite', (t) => {
+      t.objectStore('chce').add(pozycja);
+      if (zdjecie) t.objectStore('zdjecia').add(zdjecie);
+    }),
+    // Usuwa zdjęcie o numerze pozycji, więc nigdy zdjęcia wpisu.
+    usunChce: (id) => transakcja(['chce', 'zdjecia'], 'readwrite', (t) => {
+      t.objectStore('chce').delete(id);
+      t.objectStore('zdjecia').delete(id);
+    }),
     wino: (id) => transakcja(['wina'], 'readonly', (t) => t.objectStore('wina').get(id)),
     zdjecie: (id) => transakcja(['zdjecia'], 'readonly', (t) => t.objectStore('zdjecia').get(id)),
     // zdjecie = null oznacza: zdjęcie bez zmian.
@@ -87,14 +96,20 @@ const Baza = (() => {
         if (zdjecie) zdjecia.put(zdjecie);
       }
       for (const pozycja of wlasne) t.objectStore('wlasne').add(pozycja);
-      for (const pozycja of chce) t.objectStore('chce').add(pozycja);
+      // Nowe pozycje i te, którym kopia dodaje brakujące zdjęcie.
+      for (const { pozycja, zdjecie } of chce) {
+        t.objectStore('chce').put(pozycja);
+        if (zdjecie) zdjecia.put(zdjecie);
+      }
     }),
     dodajWlasna: (pozycja) => transakcja(['wlasne'], 'readwrite', (t) => { t.objectStore('wlasne').add(pozycja); }),
-    // chceId: pozycja z „Chcę spróbować”, która znika razem z zapisem wina.
+    // chceId: pozycja z „Chcę spróbować”, która znika razem ze swoim zdjęciem przy zapisie wina.
     dodajWino: (wino, zdjecie, chceId) => transakcja(['wina', 'zdjecia', 'chce'], 'readwrite', (t) => {
       t.objectStore('wina').add(wino);
       if (zdjecie) t.objectStore('zdjecia').add(zdjecie);
-      if (chceId) t.objectStore('chce').delete(chceId);
+      if (!chceId) return;
+      t.objectStore('chce').delete(chceId);
+      t.objectStore('zdjecia').delete(chceId);
     }),
   };
 })();

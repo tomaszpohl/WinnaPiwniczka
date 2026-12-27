@@ -1,7 +1,7 @@
 // Lista win i „Chcę spróbować” (specyfikacja, punkt 2).
 'use strict';
 const {
-  test, expect, otworz, stanBazy, wina, wino, dodajWino, dodajDoSprobowania, wypelnij, karta, naLiscie, otworzWpis, polaSzczegolow,
+  test, expect, otworz, stanBazy, wina, wino, dodajWino, dodajDoSprobowania, dodajZdjecieChce, etykieta, widacObraz, wypelnij, karta, naLiscie, otworzWpis, polaSzczegolow,
 } = require('./pomoc');
 
 test.beforeEach(async ({ page }) => { await otworz(page); });
@@ -256,5 +256,157 @@ test.describe('„Chcę spróbować”', () => {
     expect(await wina(page)).toHaveLength(1);
     await page.click('#s-do-listy');
     await otworzWpis(page, 'Szary Zając');
+  });
+});
+
+test.describe('zdjęcie w „Chcę spróbować” (Ogólne 46)', () => {
+  const pozycja = async (strona) => (await stanBazy(strona)).magazyny;
+
+  test('zdjęcie z aparatu i z galerii; bez zdjęcia karta jest jak dawniej', async ({ page }) => {
+    await page.click('#z-chce');
+    for (const [i, [nazwa, przycisk]] of [['Szary Zając', '#chce-foto-przycisk'], ['Modra Łódka', '#chce-foto-galeria']].entries()) {
+      await page.clock.setFixedTime(new Date(Date.UTC(2026, 11, 26, 12, i)));
+      await page.click('#chce-dodaj');
+      await expect(page.locator('#chce-foto-opis')).toHaveText('Zrób zdjęcie');
+      await page.fill('#chce-nazwa', nazwa);
+      const [wybor] = await Promise.all([page.waitForEvent('filechooser'), page.click(przycisk)]);
+      expect(await wybor.element().getAttribute('capture')).toBe(i ? null : 'environment');
+      await wybor.setFiles(await etykieta(page, i ? '#23395b' : '#7a2036', 900, 1200));
+      await widacObraz(page.locator('#chce-foto-podglad'));
+      await expect(page.locator('#chce-foto-opis')).toHaveText('Zrób nowe');
+      await expect(page.locator('#chce-nazwa')).toHaveValue(nazwa);
+      await page.click('#chce-zapisz');
+      await widacObraz(page.getByAltText('Etykieta ' + nazwa));
+    }
+    await page.clock.setFixedTime(new Date(Date.UTC(2026, 11, 26, 13)));
+    await dodajDoSprobowania(page, 'Zielony Lampion');
+    await expect(page.locator('#chce-lista li b')).toHaveText(['Zielony Lampion', 'Modra Łódka', 'Szary Zając']);
+    await expect(page.locator('#chce-lista li').first().locator('img')).toHaveCount(0);
+    await expect(page.locator('#chce-lista li').first()).toHaveClass('chce');
+    const { chce, zdjecia } = await pozycja(page);
+    expect(zdjecia.map((z) => z.id).sort()).toEqual(chce.filter((p) => p.zdjecieId).map((p) => p.id).sort());
+    expect(Object.keys(chce.find((p) => p.nazwa === 'Zielony Lampion')).sort()).toEqual(['id', 'nazwa', 'notatka', 'utworzono']);
+  });
+
+  test('miniatura jest ostra przy gęstości 3: pion, wąski pion i poziom', async ({ page }) => {
+    for (const [nazwa, szer, wys, oczekiwane] of [['Pion', 1500, 2000, [312, 416]], ['Wąski', 1125, 2000, [312, 555]], ['Poziom', 2000, 1500, [528, 396]]]) {
+      await dodajDoSprobowania(page, nazwa, '', await etykieta(page, '#7a2036', szer, wys));
+      const obraz = page.getByAltText('Etykieta ' + nazwa);
+      await widacObraz(obraz);
+      expect(await obraz.evaluate((i) => [i.naturalWidth, i.naturalHeight]), nazwa).toEqual(oczekiwane);
+      expect(await obraz.evaluate((i) => [i.clientWidth, i.clientHeight]), nazwa).toEqual([104, 132]);
+    }
+  });
+
+  test('układ karty: cała notatka, przyciski 48 px, wszystko mieści się przy 360 px', async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 800 });
+    const notatka = 'Widziane w restauracji przy rynku. Podobno dobre do pieczonych warzyw i dojrzałych serów. Szukać zielonej etykiety.';
+    await dodajDoSprobowania(page, 'Winnica Stary Dąb Rezerwa Rodzinna 2019', notatka, await etykieta(page));
+    const li = page.locator('#chce-lista li');
+    await expect(li.locator('span')).toHaveText(notatka);
+    const wymiary = await li.evaluate((el) => {
+      const r = (x) => x.getBoundingClientRect();
+      const przyciski = [...el.querySelectorAll('button')];
+      return {
+        obok: r(el.querySelector('img')).right < r(el.querySelector('b')).left,
+        wysokosci: przyciski.map((p) => r(p).height),
+        miesciSie: przyciski.every((p) => p.scrollWidth <= p.clientWidth && r(p).right <= r(el).right),
+        strona: document.documentElement.scrollWidth,
+      };
+    });
+    expect(wymiary).toEqual({ obok: true, wysokosci: [48, 48], miesciSie: true, strona: 360 });
+  });
+
+  test('„Spróbowałem”: po „Anuluj” zdjęcie zostaje na liście, po zapisie jest tylko we wpisie', async ({ page }) => {
+    await dodajDoSprobowania(page, 'Szary Zając', 'z polecenia', await etykieta(page, '#7a2036', 900, 1200));
+    const przed = await pozycja(page);
+    const sprobowalem = page.getByRole('button', { name: 'Spróbowałem: Szary Zając' });
+    await sprobowalem.click();
+    await widacObraz(page.locator('#foto-podglad'));
+    await expect(page.locator('#informacja')).toHaveText('Nazwa, notatka i zdjęcie przeniesione z listy. Po zapisaniu wino zniknie z „Chcę spróbować”. Po „Anuluj” zostanie na liście.');
+    await page.click('#anuluj');  // nic nie zmieniono, więc bez pytania
+    await expect(page.locator('#ekran-lista')).toBeVisible();
+    await widacObraz(page.getByAltText('Etykieta Szary Zając'));
+    expect(await pozycja(page)).toEqual(przed);
+
+    await sprobowalem.click();
+    await wypelnij(page, { ocena: 4.5 });
+    await page.click('#zapisz');
+    await widacObraz(page.locator('#s-foto'));
+    const po = await pozycja(page);
+    const w = await wino(page, 'Szary Zając');
+    expect(po.chce).toEqual([]);
+    expect(po.zdjecia).toHaveLength(1);
+    expect(po.zdjecia[0]).toEqual({ ...przed.zdjecia[0], id: w.id });
+    expect(w.zdjecieId).toBe(w.id);
+    await page.click('#s-do-listy');
+    const miniatura = page.locator('#lista .miniatura');
+    await widacObraz(miniatura);
+    expect(await miniatura.evaluate((i) => Math.max(i.naturalWidth, i.naturalHeight))).toBe(240);
+  });
+
+  test('„Spróbowałem” z nowym zdjęciem: stare nie zostaje w bazie', async ({ page }) => {
+    await dodajDoSprobowania(page, 'Szary Zając', '', await etykieta(page));
+    await page.getByRole('button', { name: 'Spróbowałem: Szary Zając' }).click();
+    await wypelnij(page, { ocena: 3, zdjecie: await etykieta(page, '#23395b') });
+    await page.click('#zapisz');
+    await expect(page.locator('#s-nazwa')).toHaveText('Szary Zając');
+    const { zdjecia, wina: w } = await pozycja(page);
+    expect(zdjecia.map((z) => z.id)).toEqual([w[0].id]);
+  });
+
+  test('usunięcie pozycji usuwa jej zdjęcie, a zdjęcia wpisów i innych pozycji zostają', async ({ page }) => {
+    await dodajWino(page, { nazwa: 'Srebrna Sowa', zdjecie: await etykieta(page) });
+    await dodajDoSprobowania(page, 'Szary Zając', '', await etykieta(page));
+    await dodajDoSprobowania(page, 'Modra Łódka', '', await etykieta(page));
+    const przed = await pozycja(page);
+    const { id } = przed.chce.find((p) => p.nazwa === 'Szary Zając');
+    await page.getByRole('button', { name: 'Usuń z listy: Szary Zając' }).click();
+    await expect(page.locator('#opis-usun-chce')).toHaveText('Pozycja, notatka i zdjęcie znikną. Tego nie da się cofnąć.');
+    await page.click('#chce-usun-tak');
+    await expect(page.locator('#chce-lista li')).toHaveCount(1);
+    const po = await pozycja(page);
+    expect(po.wina).toEqual(przed.wina);
+    expect(po.zdjecia).toEqual(przed.zdjecia.filter((z) => z.id !== id));
+    expect(po.zdjecia).toHaveLength(2);
+  });
+
+  for (const [sposob, wyjdz] of [['„Anuluj”', (s) => s.click('#chce-anuluj')], ['„wstecz”', (s) => s.goBack()]]) {
+    test(`samo zdjęcie: ${sposob} pyta o odrzucenie`, async ({ page }) => {
+      await page.click('#z-chce');
+      await page.click('#chce-dodaj');
+      await dodajZdjecieChce(page, await etykieta(page));
+      await wyjdz(page);
+      await expect(page.locator('#odrzuc')).toBeVisible();
+      await page.click('#odrzuc-nie');
+      await widacObraz(page.locator('#chce-foto-podglad'));
+      await wyjdz(page);
+      await page.click('#odrzuc-tak');
+      await expect(page.locator('#ekran-lista')).toBeVisible();
+      const { chce, zdjecia } = await pozycja(page);
+      expect([chce, zdjecia]).toEqual([[], []]);
+      // Następna pozycja zaczyna bez starego zdjęcia.
+      await page.click('#chce-dodaj');
+      await expect(page.locator('#chce-foto-podglad')).toBeHidden();
+      await page.goBack();
+      await expect(page.locator('#ekran-lista')).toBeVisible();
+    });
+  }
+
+  test('zły plik: komunikat, a nazwa zostaje', async ({ page }) => {
+    await page.click('#z-chce');
+    await page.click('#chce-dodaj');
+    await page.fill('#chce-nazwa', 'Szary Zając');
+    await page.locator('#chce-foto').setInputFiles({ name: 'zly.jpg', mimeType: 'image/jpeg', buffer: Buffer.from('to nie jest obraz') });
+    await expect(page.locator('#chce-blad-foto')).toHaveText('Nie udało się odczytać zdjęcia.');
+    await page.click('#chce-zapisz');
+    await expect(page.locator('#chce-lista li b')).toHaveText(['Szary Zając']);
+  });
+
+  test('w formularzu nie ma „Szukaj po zdjęciu” ani „Wklej opis”', async ({ page }) => {
+    await page.click('#z-chce');
+    await page.click('#chce-dodaj');
+    await dodajZdjecieChce(page, await etykieta(page));
+    await expect(page.getByRole('button', { name: /Szukaj po zdjęciu|Wklej opis/ })).toHaveCount(0);
   });
 });

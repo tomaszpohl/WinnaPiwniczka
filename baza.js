@@ -88,8 +88,10 @@ const Baza = (() => {
       return rekord && rekord.butelka;
     },
     // Nowa albo poprawiona butelka. zdjecie = null: bez zmian. chceId: pozycja, która znika przy „Kupiłem”.
-    zapiszButelke: (butelka, zdjecie, chceId) => transakcja(['zdjecia', 'chce'], 'readwrite', (t) => {
+    // bezZdjecia: „Usuń zdjęcie”, czyli zapisane zdjęcie tej butelki znika.
+    zapiszButelke: (butelka, zdjecie, chceId, bezZdjecia) => transakcja(['zdjecia', 'chce'], 'readwrite', (t) => {
       const zdjecia = t.objectStore('zdjecia');
+      if (bezZdjecia) zdjecia.delete(numerEtykiety(butelka.id));
       wstawButelke(zdjecia, butelka, zdjecie);
       if (!chceId) return;
       t.objectStore('chce').delete(chceId);
@@ -124,8 +126,10 @@ const Baza = (() => {
       if (zdjecie) t.objectStore('zdjecia').add(zdjecie);
     }),
     // zdjecie = null oznacza: zdjęcie bez zmian. Nowe zastępuje stare, bo ma ten sam numer.
-    zmienChce: (pozycja, zdjecie) => transakcja(['chce', 'zdjecia'], 'readwrite', (t) => {
+    // bezZdjecia: „Usuń zdjęcie”.
+    zmienChce: (pozycja, zdjecie, bezZdjecia) => transakcja(['chce', 'zdjecia'], 'readwrite', (t) => {
       t.objectStore('chce').put(pozycja);
+      if (bezZdjecia) t.objectStore('zdjecia').delete(pozycja.id);
       if (zdjecie) t.objectStore('zdjecia').put(zdjecie);
     }),
     // Usuwa zdjęcie o numerze pozycji, więc nigdy zdjęcia wpisu.
@@ -135,11 +139,12 @@ const Baza = (() => {
     }),
     wino: (id) => transakcja(['wina'], 'readonly', (t) => t.objectStore('wina').get(id)),
     zdjecie: (id) => transakcja(['zdjecia'], 'readonly', (t) => t.objectStore('zdjecia').get(id)),
-    // zdjecie = null oznacza: zdjęcie bez zmian.
-    zmienWino: (wino, zdjecie, stareZdjecieId) => transakcja(['wina', 'zdjecia'], 'readwrite', (t) => {
+    // zdjecie = null oznacza: zdjęcie bez zmian. bezZdjecia: „Usuń zdjęcie”, czyli stare znika.
+    zmienWino: (wino, zdjecie, stareZdjecieId, bezZdjecia) => transakcja(['wina', 'zdjecia'], 'readwrite', (t) => {
       t.objectStore('wina').put(wino);
-      if (!zdjecie) return;
       const zdjecia = t.objectStore('zdjecia');
+      if (bezZdjecia && stareZdjecieId) zdjecia.delete(stareZdjecieId);
+      if (!zdjecie) return;
       if (stareZdjecieId && stareZdjecieId !== zdjecie.id) zdjecia.delete(stareZdjecieId);
       zdjecia.put(zdjecie);
     }),
@@ -179,6 +184,21 @@ const Baza = (() => {
       }
     }),
     dodajWlasna: (pozycja) => transakcja(['wlasne'], 'readwrite', (t) => { t.objectStore('wlasne').add(pozycja); }),
+    // Poprawka, połączenie albo usunięcie własnej pozycji. Lista i wina zmieniają się w jednej transakcji: wszystko albo nic.
+    // licz(wlasne, wina) dostaje świeże dane z bazy i zwraca { wina, wlasne, usunWlasne } albo null, gdy nie ma czego zmieniać.
+    zmienWlasne: (licz) => transakcja(['wina', 'wlasne'], 'readwrite', (t) => {
+      const magazynWin = t.objectStore('wina');
+      const magazynWlasnych = t.objectStore('wlasne');
+      const wlasne = magazynWlasnych.getAll();
+      const wina = magazynWin.getAll();
+      wina.onsuccess = () => {  // prośby kończą się po kolei, więc „wlasne” już jest
+        const zmiana = licz(wlasne.result, wina.result);
+        if (!zmiana) return;
+        zmiana.wina.forEach((w) => magazynWin.put(w));
+        zmiana.wlasne.forEach((w) => magazynWlasnych.put(w));
+        zmiana.usunWlasne.forEach((id) => magazynWlasnych.delete(id));
+      };
+    }),
     // chceId: pozycja z „Chcę spróbować”, która znika razem ze swoim zdjęciem przy zapisie wina.
     // butelkaId: „Otwieram”. Wpis i zmniejszenie liczby sztuk zapisują się razem albo wcale. Po ostatniej sztuce butelka znika.
     // Drugi zapis tego samego wpisu nie przejdzie („add”), więc nie odejmie drugiej sztuki.

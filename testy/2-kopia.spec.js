@@ -192,7 +192,7 @@ test.describe('zły plik jest odrzucany w całości', () => {
   });
 });
 
-for (const wersja of ['v1.3', 'v1.5', 'v1.6', 'v1.8', 'v1.9', 'v2.0']) {
+for (const wersja of ['v1.3', 'v1.5', 'v1.6', 'v1.8', 'v1.9', 'v2.0', 'v2.1']) {
   test(`kopia z ${wersja} wczytuje się w obecnej aplikacji`, async ({ page, drugi }) => {
     const stare = (await wstawStareDane(drugi, `baza-${wersja}.json`)).bazy['winna-piwniczka'].magazyny;
     await otworz(page);

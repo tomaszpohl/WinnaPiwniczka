@@ -687,7 +687,7 @@ function schowajOpis() {
 function zamknijOpis() {
   if (!opisOtwarty) return;  // drugie dotknięcie nie może cofnąć dalej
   schowajOpis();
-  history.back();
+  cofnij();
 }
 
 function uzupelnijZOpisu() {

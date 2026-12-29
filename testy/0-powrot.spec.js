@@ -1,4 +1,4 @@
-// Aktualizacja z prawdziwej v1.9 i v2.0, powrót do nich i kopie w obie strony. Kod starych wersji pochodzi z historii repozytorium.
+// Aktualizacja z prawdziwej v1.9, v2.0 i v2.1, powrót do nich i kopie w obie strony. Kod starych wersji pochodzi z historii repozytorium.
 'use strict';
 const fs = require('node:fs');
 const os = require('node:os');
@@ -6,6 +6,7 @@ const path = require('node:path');
 const {
   test, expect, przygotujStrone, otworz, stanBazy, etykieta, widacObraz, dodajWino, dodajDoSprobowania, edytujPozycje, dodajZdjecieChce,
   dodajButelke, edytujButelke, otwieram, kartaButelki, butelki, butelkiZ, bezOsieroconychZdjec, ustawOcene, zapiszKopie, wczytajKopie, poNumerze,
+  wstawStareDane, daneTestowe, otworzWpis, polaSzczegolow, poprawWlasna, usunWlasna,
 } = require('./pomoc');
 const { uruchom } = require('./serwer');
 const { kodWersji, REPO } = require('./wersje');
@@ -206,6 +207,134 @@ test('v2.0 → obecna wersja z butelkami → v2.0 → obecna wersja: nic nie gin
   await bezOsieroconychZdjec(telefon);
 
   for (const t of [telefon, pusty, swiezy]) await t.context().close();
+  await serwer.zamknij();
+  fs.rmSync(folder, { recursive: true });
+});
+
+// v2.2 nie zmienia układu bazy ani kopii: v2.1 otwiera dane po poprawkach, usunięciach i bez zdjęć.
+test('v2.1 → obecna wersja → v2.1 → obecna wersja: poprawki, usunięte pozycje i zdjęcia, kopie w obie strony', async ({ browser, contextOptions, bledy }) => {
+  test.slow();
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'winna-powrot-'));
+  const serwer = await uruchom(folder);
+  const nowyTelefon = async (plik) => {
+    const okno = await browser.newContext({ ...contextOptions, baseURL: serwer.adres });
+    const strona = await okno.newPage();
+    await przygotujStrone(strona, bledy);
+    if (plik) await wstawStareDane(strona, plik);
+    await otworz(strona);
+    return strona;
+  };
+  const wgraj21 = () => { kodWersji('v2.1', folder); fs.rmSync(path.join(folder, 'wlasne.js'), { force: true }); };
+  const wszystko = async (strona) => { const s = await stanBazy(strona); return { ...s, magazyny: Object.fromEntries(Object.entries(s.magazyny).map(([m, r]) => [m, poNumerze(r)])) }; };
+
+  // Aktualizacja sama niczego nie zmienia.
+  wgraj21();
+  const telefon = await nowyTelefon('baza-v2.1.json');
+  expect(await numer(telefon)).toBe('2.1');
+  const dane21 = await wszystko(telefon);
+  wgrajObecna(folder);
+  await otworz(telefon);
+  expect(await numer(telefon)).not.toBe('2.1');
+  expect(await wszystko(telefon)).toEqual(dane21);
+
+  // Poprawka kraju, połączenie szczepu, usunięcie pozycji i trzech zdjęć.
+  await poprawWlasna(telefon, 'Zielona Wyspaa', 'Zielona Wyspa');
+  await poprawWlasna(telefon, 'Rieslng', 'Riesling');
+  await usunWlasna(telefon, 'Zmyślak');
+  await telefon.click('#do-ustawien');
+  await telefon.click('#do-listy');
+  await otworzWpis(telefon, 'Srebrna Sowa');
+  await telefon.click('#s-edytuj');
+  await telefon.click('#usun-zdjecie');
+  await telefon.click('#zapisz');
+  await telefon.click('#s-do-listy');
+  await telefon.click('#z-chce');
+  await edytujPozycje(telefon, 'Błękitna Latarnia');
+  await telefon.click('#chce-usun-zdjecie');
+  await telefon.click('#chce-zapisz');
+  await expect(telefon.locator('#ekran-lista')).toBeVisible();
+  await telefon.click('#z-dom');
+  await edytujButelke(telefon, 'Srebrna Sowa');
+  await telefon.click('#but-usun-zdjecie');
+  await telefon.click('#but-zapisz');
+  await expect(telefon.locator('#ekran-lista')).toBeVisible();
+  await bezOsieroconychZdjec(telefon);
+  await telefon.click('#z-wina');
+  const kopia22 = (await zapiszKopie(telefon)).tresc;
+  const dane22 = await wszystko(telefon);
+  expect(dane22.wersja).toBe(dane21.wersja);
+
+  // Powrót: prawdziwa v2.1 otwiera dane, niczego nie zmienia i zna poprawione nazwy.
+  wgraj21();
+  await otworz(telefon);
+  expect(await numer(telefon)).toBe('2.1');
+  expect(await wszystko(telefon)).toEqual(dane22);
+  await otworzWpis(telefon, 'Zielony Lampion');
+  expect(await polaSzczegolow(telefon)).toMatchObject({ Kraj: 'Zielona Wyspa', Szczep: 'Regent, Riesling, Rondo' });
+  await telefon.click('#s-do-listy');
+  await otworzWpis(telefon, 'Srebrna Sowa');
+  await expect(telefon.locator('#s-bez-zdjecia')).toBeVisible();
+  // Edycja wina i butelki bez zdjęcia w v2.1 działa i nie zostawia śmieci.
+  await telefon.click('#s-edytuj');
+  await telefon.fill('#profil', 'z powrotu');
+  await telefon.click('#zapisz');
+  await telefon.click('#s-do-listy');
+  await telefon.click('#z-dom');
+  await edytujButelke(telefon, 'Srebrna Sowa');
+  await telefon.fill('#but-cena', '20');
+  await telefon.click('#but-zapisz');
+  await expect(telefon.locator('#ekran-lista')).toBeVisible();
+  await bezOsieroconychZdjec(telefon);
+
+  // Kopia z obecnej wersji w pustej v2.1: wszystko się wczytuje.
+  const pusty = await nowyTelefon();
+  expect(await numer(pusty)).toBe('2.1');
+  await wczytajKopie(pusty, kopia22);
+  await expect(komunikat(pusty)).toHaveText('Wczytano kopię. Dodane: 3. Zastąpione: 0. Pominięte: 0. Na listę „Chcę spróbować”: 2. Do „W domu”: 2 (5 szt.).');
+  expect((await wszystko(pusty)).magazyny).toEqual(dane22.magazyny);
+
+  // Znowu obecna wersja: kopia z v2.1 po powrocie i oryginalna starsza kopia.
+  await telefon.click('#z-wina');
+  const kopiaPowrotu = (await zapiszKopie(telefon)).tresc;
+  const danePowrotu = await wszystko(telefon);
+  wgrajObecna(folder);
+  await otworz(telefon);
+  expect(await wszystko(telefon)).toEqual(danePowrotu);
+  const swiezy = await nowyTelefon();
+  await wczytajKopie(swiezy, kopiaPowrotu);
+  await expect(komunikat(swiezy)).toContainText('Dodane: 3.');
+  expect((await wszystko(swiezy)).magazyny).toEqual(danePowrotu.magazyny);
+  const zeStarej = await nowyTelefon();
+  await wczytajKopie(zeStarej, daneTestowe('kopia-v2.1.txt'));
+  await expect(komunikat(zeStarej)).toContainText('Dodane: 3.');
+  expect((await wszystko(zeStarej)).magazyny).toEqual(dane21.magazyny);
+
+  for (const t of [telefon, pusty, swiezy, zeStarej]) await t.context().close();
+  await serwer.zamknij();
+  fs.rmSync(folder, { recursive: true });
+});
+
+test('szkic z usuniętym zdjęciem w prawdziwej v2.1: otwiera się, zdjęcie wraca do formularza, a dane są całe', async ({ browser, contextOptions, bledy }) => {
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'winna-powrot-'));
+  const serwer = await uruchom(folder);
+  wgrajObecna(folder);
+  const okno = await browser.newContext({ ...contextOptions, baseURL: serwer.adres });
+  const telefon = await okno.newPage();
+  await przygotujStrone(telefon, bledy);
+  await wstawStareDane(telefon, 'baza-v2.1.json');
+  await otworz(telefon);
+  const przed = await stanBazy(telefon);
+  await otworzWpis(telefon, 'Srebrna Sowa');
+  await telefon.click('#s-edytuj');
+  await telefon.click('#usun-zdjecie');
+  await expect.poll(async () => (await szkice(telefon)).length).toBe(2);
+  kodWersji('v2.1', folder);
+  await otworz(telefon);
+  expect(await numer(telefon)).toBe('2.1');
+  await expect(telefon.locator('#tytul-form')).toHaveText('Edycja wpisu');
+  await widacObraz(telefon.locator('#foto-podglad'));
+  expect(await stanBazy(telefon)).toEqual(przed);
+  await okno.close();
   await serwer.zamknij();
   fs.rmSync(folder, { recursive: true });
 });

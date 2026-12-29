@@ -11,8 +11,21 @@ const DANE = path.join(__dirname, 'dane');
 
 /* ---------- strona ---------- */
 
+// Aplikacja pomija drugie dotknięcie tego samego miejsca tuż po cofnięciu (od v2.2). Test klika szybciej niż człowiek,
+// więc przed zwykłym kliknięciem czeka, aż przycisk będzie widoczny („trial”) i ten czas minie. Podwójne dotknięcia sprawdza b-dotkniecia.spec.js, bez czekania.
+const poOchronie = (strona) => strona.waitForFunction(() => typeof ochrona === 'undefined' || !ochrona || performance.now() >= ochrona.koniec);
+function klikajJakCzlowiek(strona) {
+  const klik = strona.click.bind(strona);
+  strona.click = async (co, opcje) => { await klik(co, { ...opcje, trial: true }); await poOchronie(strona); return klik(co, opcje); };
+  const wzor = Object.getPrototypeOf(strona.locator('body'));
+  if (wzor.klikBezCzekania) return;
+  wzor.klikBezCzekania = wzor.click;
+  wzor.click = async function (opcje) { await this.klikBezCzekania({ ...opcje, trial: true }); await poOchronie(this.page()); return this.klikBezCzekania(opcje); };
+}
+
 // Każda strona ma stałą datę. Błąd w kodzie aplikacji albo niespodziewane okno „alert” psuje test.
 async function przygotujStrone(strona, bledy, teraz = TERAZ) {
+  klikajJakCzlowiek(strona);
   await strona.clock.setFixedTime(new Date(teraz));
   strona.on('pageerror', (blad) => bledy.push('Błąd w kodzie: ' + blad.message));
   strona.on('dialog', (okno) => {
@@ -105,9 +118,9 @@ async function wino(strona, nazwa) {
   return pasujace[0];
 }
 
-// Wstawia do pustej przeglądarki dane zapisane przez starszą wersję (testy/dane).
+// Wstawia do pustej przeglądarki dane zapisane przez starszą wersję (testy/dane) albo podany zapis w tym samym układzie.
 async function wstawStareDane(strona, plik) {
-  const zapis = JSON.parse(fs.readFileSync(path.join(DANE, plik), 'utf8'));
+  const zapis = typeof plik === 'string' ? JSON.parse(fs.readFileSync(path.join(DANE, plik), 'utf8')) : plik;
   await strona.goto(PUSTA);
   await strona.evaluate(async ({ bazy, pamiec }) => {
     const surowe = (v) => {
@@ -304,6 +317,38 @@ async function bezOsieroconychZdjec(strona) {
 
 const zdjecieO = async (strona, id) => (await stanBazy(strona)).magazyny.zdjecia.find((z) => z.id === id).dane;
 
+/* ---------- „Własne pozycje” (od v2.2) ---------- */
+
+const wlasnaPozycja = (strona, nazwa) => strona.locator('#wlasne-grupy .wlasna').filter({ has: strona.locator(`b:text-is("${nazwa}")`) });
+
+async function doWlasnych(strona) {
+  if (await strona.locator('#ekran-wlasne').isVisible()) return;
+  await doUstawien(strona);
+  await strona.click('#do-wlasnych');
+  await expect(strona.locator('#ekran-wlasne')).toBeVisible();
+}
+
+// Otwiera poprawianie pozycji. nowa: wpisuje nazwę, ale nie zapisuje.
+async function otworzWlasna(strona, nazwa, nowa) {
+  await doWlasnych(strona);
+  await wlasnaPozycja(strona, nazwa).click();
+  await expect(strona.locator('#ekran-popraw')).toBeVisible();
+  if (nowa !== undefined) await strona.fill('#wl-nazwa', nowa);
+}
+
+async function poprawWlasna(strona, nazwa, nowa) {
+  await otworzWlasna(strona, nazwa, nowa);
+  await strona.click('#wl-zapisz');
+  await expect(strona.locator('#ekran-wlasne')).toBeVisible();
+}
+
+async function usunWlasna(strona, nazwa) {
+  await otworzWlasna(strona, nazwa);
+  await strona.click('#wl-usun');
+  await strona.click('#wl-usun-tak');
+  await expect(strona.locator('#ekran-wlasne')).toBeVisible();
+}
+
 /* ---------- lista i szczegóły ---------- */
 
 const karta = (strona, nazwa) => strona.locator('#lista li').filter({ has: strona.locator('.opis b', { hasText: nazwa }) });
@@ -353,5 +398,5 @@ module.exports = {
   test, expect, TERAZ, DZIS, przygotujStrone, otworz, otworzPonownie, stanBazy, wina, wino, wstawStareDane, etykieta, dodajZdjecie, dodajZdjecieChce,
   widacObraz, rozwin, ustawOcene, wybierzZListy, wypelnij, noweWino, dodajWino, dodajDoSprobowania, edytujPozycje, karta, naLiscie, otworzWpis,
   dodajZdjecieButelki, wypelnijButelke, dodajButelke, kartaButelki, edytujButelke, otwieram, butelki, butelkiZ, butelka, bezOsieroconychZdjec, zdjecieO,
-  polaSzczegolow, zapiszKopie, wczytajKopie, daneTestowe, poNumerze,
+  wlasnaPozycja, doWlasnych, otworzWlasna, poprawWlasna, usunWlasna, polaSzczegolow, zapiszKopie, wczytajKopie, daneTestowe, poNumerze,
 };

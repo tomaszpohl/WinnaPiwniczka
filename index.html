@@ -10,7 +10,7 @@
   <link rel="icon" href="ikona-192.png">
   <link rel="apple-touch-icon" href="ikona-180.png">
   <meta name="apple-mobile-web-app-title" content="Winna piwniczka">
-  <link rel="stylesheet" href="style.css?v=2.1">
+  <link rel="stylesheet" href="style.css?v=2.2">
 </head>
 <body>
 
@@ -145,8 +145,10 @@
             <input id="data" type="date" aria-describedby="b-data">
           </div>
           <p id="b-data" class="blad" hidden>Wybierz datę.</p>
+          <button type="button" id="usun-zdjecie" class="usun-zdjecie" hidden>Usuń zdjęcie</button>
         </div>
       </div>
+      <p id="foto-zniknie" class="informacja" role="status" hidden>Zdjęcie zniknie na stałe dopiero po „Zapisz”.</p>
 
       <div id="z-opisu" class="dwa" hidden>
         <button type="button" id="form-lens" class="pastylka zlota">Szukaj po zdjęciu</button>
@@ -242,6 +244,7 @@
             <textarea id="chce-nazwa" rows="1" enterkeyhint="done" aria-describedby="chce-b-nazwa"></textarea>
           </div>
           <p id="chce-b-nazwa" class="blad" hidden>Wpisz nazwę wina.</p>
+          <button type="button" id="chce-usun-zdjecie" class="usun-zdjecie" hidden>Usuń zdjęcie</button>
           <div id="chce-masz" class="wiersze masz chce-masz" role="status" hidden>
             <div id="chce-wypite" class="wiersze">
               <span class="podpis">To wino już piłeś:</span>
@@ -252,11 +255,12 @@
               <div id="chce-juz-lista" class="wiersze"></div>
             </div>
           </div>
-          <div class="pole rosnie">
-            <label for="chce-notatka">Notatka</label>
-            <textarea id="chce-notatka" rows="3"></textarea>
-          </div>
         </div>
+      </div>
+      <p id="chce-foto-zniknie" class="informacja" role="status" hidden>Zdjęcie zniknie na stałe dopiero po „Zapisz”.</p>
+      <div class="pole">
+        <label for="chce-notatka">Notatka</label>
+        <textarea id="chce-notatka" rows="3"></textarea>
       </div>
       <button type="button" id="chce-usun" class="usun" hidden>Usuń z listy</button>
     </form>
@@ -291,17 +295,19 @@
             <textarea id="but-nazwa" rows="1" class="jedna-linia" enterkeyhint="done" aria-describedby="but-b-nazwa"></textarea>
           </div>
           <p id="but-b-nazwa" class="blad" hidden>Wpisz nazwę wina.</p>
-          <div class="pole but-sztuki" id="but-p-sztuk">
-            <label for="but-sztuk">Liczba sztuk *</label>
-            <div>
-              <button type="button" id="but-mniej" aria-label="Mniej sztuk">−</button>
-              <input id="but-sztuk" type="text" inputmode="numeric" maxlength="3" aria-describedby="but-b-sztuk">
-              <button type="button" id="but-wiecej" aria-label="Więcej sztuk">+</button>
-            </div>
-          </div>
-          <p id="but-b-sztuk" class="blad" hidden>Wpisz liczbę całkowitą od 1.</p>
+          <button type="button" id="but-usun-zdjecie" class="usun-zdjecie" hidden>Usuń zdjęcie</button>
         </div>
       </div>
+      <p id="but-foto-zniknie" class="informacja" role="status" hidden>Zdjęcie zniknie na stałe dopiero po „Zapisz”.</p>
+      <div class="pole but-sztuki" id="but-p-sztuk">
+        <label for="but-sztuk">Liczba sztuk *</label>
+        <div>
+          <button type="button" id="but-mniej" aria-label="Mniej sztuk">−</button>
+          <input id="but-sztuk" type="text" inputmode="numeric" maxlength="3" aria-describedby="but-b-sztuk">
+          <button type="button" id="but-wiecej" aria-label="Więcej sztuk">+</button>
+        </div>
+      </div>
+      <p id="but-b-sztuk" class="blad" hidden>Wpisz liczbę całkowitą od 1.</p>
       <div class="pary">
         <div class="pole"><label for="but-rocznik">Rocznik</label><textarea id="but-rocznik" rows="1" class="jedna-linia" enterkeyhint="done" inputmode="numeric"></textarea></div>
         <div class="pole"><label for="but-cena">Cena</label><textarea id="but-cena" rows="1" class="jedna-linia" enterkeyhint="done" inputmode="decimal"></textarea></div>
@@ -340,6 +346,7 @@
     <p class="wersja"><span>Wersja aplikacji</span><b id="wersja"></b></p>
     <div class="tresc kopia-tresc">
       <p id="komunikat" role="status" hidden></p>
+      <button type="button" id="do-wlasnych" class="otworz wlasna"><span><b>Własne pozycje</b><small id="ile-wlasnych"></small></span><i aria-hidden="true">›</i></button>
       <h2>Kopia danych</h2>
       <p>Wina i zdjęcia są tylko na tym telefonie. Zapisuj kopię, żeby ich nie stracić.</p>
       <p id="ostatnia-kopia" class="szary"></p>
@@ -349,6 +356,45 @@
       <button type="button" id="zapisz-kopie" class="glowny">Zapisz kopię do pliku</button>
       <button type="button" id="wczytaj-kopie" class="obrys-zloty">Wczytaj kopię z pliku</button>
       <input type="file" id="plik-kopii" hidden>
+    </footer>
+  </section>
+
+  <section id="ekran-wlasne" class="ekran" aria-labelledby="tytul-wlasnych" hidden>
+    <header class="naglowek">
+      <h1 id="tytul-wlasnych">Własne pozycje</h1>
+      <button type="button" id="do-ustawien" class="tekstowy">Ustawienia</button>
+    </header>
+    <div id="wlasne-tresc" class="tresc">
+      <div id="wlasne-pusto" class="pusto" hidden>
+        <p>Nie masz własnych pozycji.</p>
+        <p>Dodasz je w formularzu wina, przy wyborze kraju, regionu lub szczepu.</p>
+      </div>
+      <div id="wlasne-grupy"></div>
+      <p id="wlasne-podpowiedz" class="informacja">Dotknij pozycji, żeby poprawić nazwę albo usunąć ją z listy.</p>
+    </div>
+  </section>
+
+  <section id="ekran-popraw" class="ekran" aria-labelledby="tytul-popraw" hidden>
+    <header class="naglowek">
+      <h1 id="tytul-popraw"></h1>
+      <button type="button" id="wl-anuluj" class="tekstowy">Anuluj</button>
+    </header>
+    <form id="wl-form" class="tresc na-dole" novalidate autocomplete="off">
+      <p id="wl-alert" class="alert" role="alert" hidden></p>
+      <div class="wl-obecna"><div id="wl-teraz"></div><div id="wl-kraj"></div></div>
+      <div class="pole" id="wl-p-nazwa">
+        <label for="wl-nazwa">Nowa nazwa *</label>
+        <textarea id="wl-nazwa" rows="1" class="jedna-linia" enterkeyhint="done" aria-describedby="wl-b-nazwa wl-skutki"></textarea>
+      </div>
+      <p id="wl-b-nazwa" class="blad" hidden>Wpisz nazwę.</p>
+      <div id="wl-skutki" class="wl-skutki" role="status">
+        <b id="wl-skutki-tytul"></b><span id="wl-skutki-tekst"></span>
+        <p id="wl-bez-zmian" hidden></p>
+      </div>
+      <button type="button" id="wl-usun" class="usun">Usuń z listy</button>
+    </form>
+    <footer class="stopka z-linia">
+      <button type="submit" id="wl-zapisz" form="wl-form" class="glowny">Zapisz</button>
     </footer>
   </section>
 
@@ -503,6 +549,16 @@
     </div>
   </div>
 
+  <div id="potwierdz-wlasna" class="zaslona" hidden>
+    <div class="okno" role="dialog" aria-modal="true" aria-labelledby="tytul-usun-wlasna">
+      <h2 id="tytul-usun-wlasna"></h2>
+      <p id="opis-usun-wlasna"></p>
+      <p id="blad-usun-wlasna" class="blad" role="alert" hidden>Nie udało się usunąć. Spróbuj jeszcze raz.</p>
+      <button type="button" id="wl-usun-tak" class="glowny czerwony">Usuń z listy</button>
+      <button type="button" id="wl-usun-nie" class="drugi">Anuluj</button>
+    </div>
+  </div>
+
   <div id="odrzuc" class="zaslona" hidden>
     <div class="okno" role="dialog" aria-modal="true" aria-labelledby="tytul-odrzuc">
       <h2 id="tytul-odrzuc">Odrzucić zmiany?</h2>
@@ -512,14 +568,15 @@
     </div>
   </div>
 
-  <script src="listy.js?v=2.1"></script>
-  <script src="baza.js?v=2.1"></script>
-  <script src="kopia.js?v=2.1"></script>
-  <script src="chce.js?v=2.1"></script>
-  <script src="dom.js?v=2.1"></script>
-  <script src="szkic.js?v=2.1"></script>
-  <script src="opis.js?v=2.1"></script>
-  <script src="zdjecie.js?v=2.1"></script>
-  <script src="aplikacja.js?v=2.1"></script>
+  <script src="listy.js?v=2.2"></script>
+  <script src="baza.js?v=2.2"></script>
+  <script src="kopia.js?v=2.2"></script>
+  <script src="chce.js?v=2.2"></script>
+  <script src="dom.js?v=2.2"></script>
+  <script src="wlasne.js?v=2.2"></script>
+  <script src="szkic.js?v=2.2"></script>
+  <script src="opis.js?v=2.2"></script>
+  <script src="zdjecie.js?v=2.2"></script>
+  <script src="aplikacja.js?v=2.2"></script>
 </body>
 </html>

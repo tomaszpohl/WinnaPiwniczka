@@ -92,9 +92,9 @@ async function sprobowalem(pozycja) {
 // Czy jest co odrzucić. Przy edycji liczy się tylko to, co różni się od zapisanej pozycji.
 function chceWypelnione() {
   if (ekran !== 'chce-dodaj') return false;
-  const { oryginal, noweZdjecie, czytaZdjecie } = nowaChce;
+  const { oryginal, noweZdjecie, usunieteZdjecie, czytaZdjecie } = nowaChce;
   const zmieniony = (pole, bylo) => $(pole).value.trim() !== bylo.trim();
-  return noweZdjecie || czytaZdjecie
+  return noweZdjecie || usunieteZdjecie || czytaZdjecie
     || zmieniony('chce-nazwa', oryginal ? oryginal.nazwa : '')
     || zmieniony('chce-notatka', (oryginal && oryginal.notatka) || '');
 }
@@ -134,7 +134,8 @@ function wypelnijChce(szkic, oryginal, obecneZdjecie) {
   const obrazy = (szkic && szkic.obrazy) || {};
   nowaChce = {
     id: oryginal ? oryginal.id : szkic ? szkic.id : nowyNumer(), oryginal,
-    // noweZdjecie: wybrane w tym formularzu, więc jeszcze niezapisane.
+    // noweZdjecie: wybrane w tym formularzu, więc jeszcze niezapisane. usunieteZdjecie: zapisane ma zniknąć po „Zapisz”.
+    usunieteZdjecie: Boolean(szkic && szkic.usunieteZdjecie),
     noweZdjecie: Boolean(obrazy.zdjecie), zdjecie: obrazy.zdjecie || null, miniatura: obrazy.miniatura || null,
     numerZdjecia: 0, czytaZdjecie: false,
     szkicJest: Boolean(szkic), szkicZawsze: Boolean(szkic), szkicZdjecie: obrazy.zdjecie || null,
@@ -150,9 +151,9 @@ function wypelnijChce(szkic, oryginal, obecneZdjecie) {
   $('chce-informacja').hidden = !szkic;
   $('chce-informacja').textContent = oryginal ? 'Przywrócono niezapisane zmiany.' : 'Przywrócono niezapisaną pozycję.';
   $('chce-blad-foto').hidden = true;
-  // Gdy brakuje dużego zdjęcia, pokazujemy miniaturę.
-  pokazPodglad('chce-', nowaChce.zdjecie || obecneZdjecie || (oryginal && oryginal.miniatura));
-  nowaChce.podglad = obecneZdjecie || (oryginal && oryginal.miniatura) || null;
+  // Zapisane zdjęcie. Gdy brakuje dużego, pokazujemy miniaturę.
+  nowaChce.podglad = (!nowaChce.usunieteZdjecie && (obecneZdjecie || (oryginal && oryginal.miniatura))) || null;
+  pokazZdjecieChce();
   czyscBladChce();
   for (const p of ['chce-zapisz', 'chce-anuluj', 'chce-usun']) $(p).disabled = false;
   pokaz('chce-dodaj');
@@ -228,6 +229,7 @@ async function przejdzZChce() {
     if (ekran !== 'chce-dodaj' || doOtwarciaChce !== cel) return;
     doOtwarciaChce = null;
     $('odrzuc').hidden = true;
+    pominDrugieDotkniecie();
     porzucNowaChce();
     if (cel.pozycja) { wypelnijChce(null, cel.pozycja, zdjecie); return; }
     ogladany = wpisZListy;
@@ -249,7 +251,8 @@ function zamknijDodawanieChce() {
   $('odrzuc').hidden = true;
   porzucNowaChce();
   pokazListeChce();
-  if (history.state && history.state.e === 'chce-dodaj') history.back();
+  if (history.state && history.state.e === 'chce-dodaj') cofnij();
+  else pominDrugieDotkniecie();
 }
 
 // Lista wraca tam, gdzie była.
@@ -267,6 +270,25 @@ function porzucNowaChce() {
 }
 
 /* ---------- zdjęcie nowej pozycji ---------- */
+
+function pokazZdjecieChce() {
+  pokazPodglad('chce-', nowaChce.zdjecie || nowaChce.podglad, nowaChce.usunieteZdjecie);
+}
+
+// Znika z formularza od razu, a z bazy dopiero po „Zapisz”.
+function usunZdjecieChce() {
+  if (!nowaChce || chceZajete || usuwana) return;
+  const { oryginal } = nowaChce;
+  Object.assign(nowaChce, {
+    numerZdjecia: nowaChce.numerZdjecia + 1,  // przerywa trwające wczytywanie
+    czytaZdjecie: false, noweZdjecie: false, zdjecie: null, miniatura: null, podglad: null,
+    usunieteZdjecie: Boolean(oryginal && (oryginal.zdjecieId || oryginal.miniatura)),
+  });
+  $('chce-zapisz').disabled = false;
+  $('chce-blad-foto').hidden = true;
+  pokazZdjecieChce();
+  zapiszSzkicChce();
+}
 
 async function wybranoZdjecieChce(e) {
   const plik = e.target.files[0];
@@ -286,6 +308,7 @@ async function wybranoZdjecieChce(e) {
     ta.zdjecie = duze;
     ta.miniatura = male;
     ta.noweZdjecie = true;
+    ta.usunieteZdjecie = false;
   } catch (blad) {
     console.error(blad);
     if (aktualne()) $('chce-blad-foto').hidden = false;
@@ -293,7 +316,7 @@ async function wybranoZdjecieChce(e) {
     if (aktualne()) {
       ta.czytaZdjecie = false;
       $('chce-zapisz').disabled = false;
-      pokazPodglad('chce-', ta.zdjecie || ta.podglad);
+      pokazZdjecieChce();
       zapiszSzkicChce();
     }
   }
@@ -321,6 +344,7 @@ function zapiszSzkicChce(zawsze) {
   ta.szkicJest = true;
   ta.szkicZdjecie = ta.zdjecie;
   const dane = { id: ta.id, nazwa: $('chce-nazwa').value, notatka: $('chce-notatka').value };
+  if (ta.usunieteZdjecie) dane.usunieteZdjecie = true;
   // Szkic edycji: po „zmieniono” poznajemy później, czy pozycja nie została już zapisana.
   if (ta.oryginal) Object.assign(dane, { edycja: true, zmieniono: ta.oryginal.zmieniono || '' });
   Szkic.chce.zapisz(dane, obrazy)
@@ -363,7 +387,7 @@ async function zapiszChce(e) {
   chceZajete = true;
   clearTimeout(zegarSzkicuChce);
   for (const p of ['chce-zapisz', 'chce-anuluj', 'chce-usun']) $(p).disabled = true;
-  const { id, oryginal, noweZdjecie, miniatura } = nowaChce;
+  const { id, oryginal, noweZdjecie, usunieteZdjecie, miniatura } = nowaChce;
   const zdjecie = noweZdjecie ? { ...nowaChce.zdjecie, id } : null;
   const notatka = $('chce-notatka').value.trim();
   const teraz = new Date().toISOString();
@@ -371,8 +395,9 @@ async function zapiszChce(e) {
   const pozycja = oryginal ? { ...oryginal, nazwa, notatka, zmieniono: teraz } : { id, nazwa, notatka, utworzono: teraz };
   // Bez zdjęcia pozycja ma taki sam układ jak w v1.8.
   if (zdjecie) Object.assign(pozycja, { zdjecieId: id, miniatura });
+  else if (usunieteZdjecie) { delete pozycja.zdjecieId; delete pozycja.miniatura; }
   try {
-    if (oryginal) await Baza.zmienChce(pozycja, zdjecie);
+    if (oryginal) await Baza.zmienChce(pozycja, zdjecie, usunieteZdjecie);
     else await Baza.dodajChce(pozycja, zdjecie);
   } catch (blad) {
     console.error(blad);
@@ -413,7 +438,7 @@ function schowajUsuwanieChce() {
   if (!usuwana) return;  // drugie dotknięcie nie może cofnąć dalej
   usuwana = null;
   $('potwierdz-chce').hidden = true;
-  if (history.state && history.state.e === 'usun-chce') history.back();
+  if (history.state && history.state.e === 'usun-chce') cofnij();
 }
 
 async function usunZListy() {
@@ -437,7 +462,7 @@ async function usunZListy() {
   $('potwierdz-chce').hidden = true;
   porzucNowaChce();
   pokazListeChce();
-  history.go(-2);  // pytanie i formularz
+  cofnij(2);  // pytanie i formularz
 }
 
 /* ---------- przycisk „wstecz” ---------- */
@@ -489,6 +514,7 @@ function przygotujChce() {
     $(przycisk).addEventListener('click', () => { zapiszSzkicChce(true); $(pole).click(); });
     $(pole).addEventListener('change', wybranoZdjecieChce);
   }
+  $('chce-usun-zdjecie').addEventListener('click', usunZdjecieChce);
   $('chce-nazwa').addEventListener('input', wpisanoNazweChce);
   // Przy pisaniu formularz stoi u góry: podpowiedzi rosną w dół i nie przesuwają pola nazwy.
   $('chce-nazwa').addEventListener('focus', () => $('chce-form').classList.remove('na-dole'));

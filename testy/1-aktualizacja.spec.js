@@ -4,7 +4,7 @@ const {
   edytujPozycje, test, expect, otworz, stanBazy, wino, wstawStareDane, etykieta, widacObraz, rozwin, naLiscie, otworzWpis, polaSzczegolow, dodajWino,
 } = require('./pomoc');
 
-for (const wersja of ['v1.3', 'v1.5', 'v1.6', 'v1.8', 'v1.9', 'v2.0']) {
+for (const wersja of ['v1.3', 'v1.5', 'v1.6', 'v1.8', 'v1.9', 'v2.0', 'v2.1']) {
   test.describe('dane z ' + wersja, () => {
     let stare;
     test.beforeEach(async ({ page }) => {
@@ -15,7 +15,7 @@ for (const wersja of ['v1.3', 'v1.5', 'v1.6', 'v1.8', 'v1.9', 'v2.0']) {
     test('po aktualizacji nic nie znika i nic się nie zmienia', async ({ page }) => {
       const teraz = await stanBazy(page);
       expect(stare.magazyny.wina).toHaveLength(3);
-      expect(stare.magazyny.zdjecia).toHaveLength(['v1.9', 'v2.0'].includes(wersja) ? 3 : 2);  // od v1.9 także zdjęcie z listy
+      expect(stare.magazyny.zdjecia).toHaveLength({ 'v1.9': 3, 'v2.0': 3, 'v2.1': 6 }[wersja] || 2);  // od v1.9 także zdjęcie z listy, od v2.1 dwie butelki i ich zdjęcie
       for (const [magazyn, rekordy] of Object.entries(stare.magazyny)) expect(teraz.magazyny[magazyn], magazyn).toEqual(rekordy);
       expect(teraz.wersja).toBeGreaterThanOrEqual(stare.wersja);
     });
@@ -71,7 +71,7 @@ for (const wersja of ['v1.3', 'v1.5', 'v1.6', 'v1.8', 'v1.9', 'v2.0']) {
   });
 }
 
-for (const wersja of ['v1.6', 'v1.8', 'v1.9', 'v2.0']) test(`szkic z ${wersja} wraca po aktualizacji i można go zapisać`, async ({ page }) => {
+for (const wersja of ['v1.6', 'v1.8', 'v1.9', 'v2.0', 'v2.1']) test(`szkic z ${wersja} wraca po aktualizacji i można go zapisać`, async ({ page }) => {
   await wstawStareDane(page, `szkic-${wersja}.json`);
   await otworz(page);
   await expect(page.locator('#ekran-form')).toBeVisible();
@@ -84,7 +84,7 @@ for (const wersja of ['v1.6', 'v1.8', 'v1.9', 'v2.0']) test(`szkic z ${wersja} w
   expect(await naLiscie(page)).toHaveLength(4);
 });
 
-for (const wersja of ['v1.9', 'v2.0']) test(`szkic pozycji z ${wersja} wraca jako nowa pozycja i można go zapisać`, async ({ page }) => {
+for (const wersja of ['v1.9', 'v2.0', 'v2.1']) test(`szkic pozycji z ${wersja} wraca jako nowa pozycja i można go zapisać`, async ({ page }) => {
   await wstawStareDane(page, `szkic-chce-${wersja}.json`);
   await otworz(page);
   await expect(page.locator('#tytul-chce')).toHaveText('Chcę spróbować');
@@ -94,6 +94,31 @@ for (const wersja of ['v1.9', 'v2.0']) test(`szkic pozycji z ${wersja} wraca jak
   await widacObraz(page.locator('#chce-foto-podglad'));
   await page.click('#chce-zapisz');
   await expect(page.locator('#chce-lista li b')).toHaveText(['Niedokończona Pozycja', 'Błękitna Latarnia', 'Szary Zając']);
+});
+
+test('szkic butelki z v2.1 wraca, można usunąć jego zdjęcie i go zapisać', async ({ page }) => {
+  await wstawStareDane(page, 'szkic-dom-v2.1.json');
+  await otworz(page);
+  await expect(page.locator('#but-informacja')).toHaveText('Przywrócono niezapisaną butelkę.');
+  await expect(page.locator('#but-sztuk')).toHaveValue('4');
+  await widacObraz(page.locator('#but-foto-podglad'));
+  await page.click('#but-usun-zdjecie');
+  await page.click('#but-zapisz');
+  await expect(page.locator('#dom-lista b')).toHaveText(['Niedokończona Butelka', 'Wzgórze Lisa', 'Srebrna Sowa']);
+  const butelka = (await stanBazy(page)).magazyny.zdjecia.map((z) => z.butelka).find((b) => b && b.nazwa === 'Niedokończona Butelka');
+  expect([butelka.sztuk, butelka.zdjecieId, butelka.miniatura]).toEqual([4, null, null]);
+});
+
+test('butelki i własne pozycje z v2.1 są widoczne po aktualizacji', async ({ page }) => {
+  await wstawStareDane(page, 'baza-v2.1.json');
+  await otworz(page);
+  await page.click('#z-dom');
+  await expect(page.locator('#dom-lista b')).toHaveText(['Wzgórze Lisa', 'Srebrna Sowa']);
+  await widacObraz(page.locator('#dom-lista').getByAltText('Etykieta Srebrna Sowa'));
+  await page.click('#z-wina');
+  await page.click('#ustawienia');
+  await page.click('#do-wlasnych');
+  await expect(page.locator('.wlasna:visible b')).toHaveText(['Zielona Wyspaa', 'Dolina Bursztynwa', 'Duoro', 'Rieslng', 'Zmyślak']);
 });
 
 test('pozycję z v1.9 można edytować, a reszta danych zostaje', async ({ page }) => {

@@ -299,7 +299,7 @@ function pokazOstatnia() {
 
 function zajety(tak) {
   kopiaPracuje = tak;
-  for (const id of ['zapisz-kopie', 'wczytaj-kopie', 'do-listy']) $(id).disabled = tak;
+  for (const id of ['zapisz-kopie', 'wczytaj-kopie', 'do-listy', 'do-wlasnych']) $(id).disabled = tak;
 }
 
 function zapomnijPlik() {
@@ -311,6 +311,7 @@ function otworzUstawienia() {
   zapomnijPlik();
   komunikatKopii('');
   pokazOstatnia();
+  pokazLiczbeWlasnych();
   pokaz('ustawienia');
   history.pushState({ e: 'ustawienia' }, '');
 }
@@ -480,7 +481,7 @@ async function wczytajZPliku() {
         else zastapione.push(nowy);
       }
       pokaz('ustawienia');
-      history.back();
+      cofnij();
       komunikatKopii('Zapisuję…');
     }
 
@@ -490,6 +491,7 @@ async function wczytajZPliku() {
     });
     if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
     wlasne = await Baza.wlasne();
+    pokazLiczbeWlasnych();
     await pokazListe();
     await pokazChce();
     await pokazDom();
@@ -529,15 +531,15 @@ function kopiaWstecz(cel) {
 
 function przygotujKopie() {
   $('ustawienia').addEventListener('click', otworzUstawienia);
-  $('do-listy').addEventListener('click', () => history.back());
+  $('do-listy').addEventListener('click', () => cofnij());
   $('pasek-zrob').addEventListener('click', kopiaZPaska);
   $('pasek-zamknij').addEventListener('click', () => { pasekZamkniety = true; pokazPasekKopii(); });
   $('zapisz-kopie').addEventListener('click', zapiszKopie);
   $('wczytaj-kopie').addEventListener('click', () => { $('potwierdz-wczytanie').hidden = false; $('wczytaj-nie').focus(); });
-  $('wczytaj-nie').addEventListener('click', () => { $('potwierdz-wczytanie').hidden = true; });
+  $('wczytaj-nie').addEventListener('click', () => { $('potwierdz-wczytanie').hidden = true; pominDrugieDotkniecie(); });
   $('wczytaj-tak').addEventListener('click', () => { $('potwierdz-wczytanie').hidden = true; $('plik-kopii').click(); });
   $('plik-kopii').addEventListener('change', wczytajZPliku);
-  $('przerwij').addEventListener('click', () => history.back());
-  $('pomin').addEventListener('click', () => odpowiedz('pomin'));
-  $('zastap').addEventListener('click', () => odpowiedz('zastap'));
+  $('przerwij').addEventListener('click', () => cofnij());
+  // Drugie dotknięcie nie może odpowiedzieć na następne pytanie, zanim właściciel je zobaczy.
+  for (const co of ['pomin', 'zastap']) $(co).addEventListener('click', () => { pominDrugieDotkniecie(); odpowiedz(co); });
 }

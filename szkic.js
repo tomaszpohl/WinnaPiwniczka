@@ -86,7 +86,7 @@ function usunSzkic() {
   Szkic.usun().catch((blad) => console.error(blad));
 }
 
-const POLA_SZKICU = ['id', 'ocena', 'kupie', 'kraj', 'region', 'szczepy', 'kolor', 'rodzaj', 'noweZdjecie',
+const POLA_SZKICU = ['id', 'ocena', 'kupie', 'kraj', 'region', 'szczepy', 'kolor', 'rodzaj', 'noweZdjecie', 'byloZdjecie', 'usunieteZdjecie',
   'chceId', 'chceZdjecie', 'butelkaId', 'butelkaSkad', 'zrodloId', 'sprawdzRocznik', 'stanPoczatkowy'];
 
 // Po uruchomieniu: otwiera formularz tak, jak go zostawiono.

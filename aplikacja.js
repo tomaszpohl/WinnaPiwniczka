@@ -68,6 +68,58 @@ function element(tag, klasa, tekst) {
   return el;
 }
 
+/* ---------- cofanie przyciskiem ---------- */
+
+// Szybkie drugie dotknięcie przycisku, który cofa, nic nie robi. Mogłoby trafić w ten sam przycisk, zanim przeglądarka
+// się cofnie, albo w to, co na nowym ekranie leży w tym samym miejscu.
+const CZAS_DRUGIEGO = 400;     // ms od pokazania nowego ekranu
+const NAJDLUZSZE_COFANIE = 3000;  // gdyby przeglądarka nie dała znać, że się cofnęła
+const TO_SAMO_MIEJSCE = 40;    // px
+let dotkniecie = { x: 0, y: 0 };  // ostatnie przyjęte dotknięcie
+let ochrona = null;            // { x, y, od, czeka, koniec }
+
+// Wszystkie przyciski, które cofają, robią to tędy.
+function cofnij(ile = 1) {
+  pominDrugieDotkniecie();
+  ochrona.czeka = true;
+  history.go(-ile);
+}
+
+// Dla przycisków, które zmieniają ekran albo zamykają okno bez cofania historii.
+function pominDrugieDotkniecie() {
+  ochrona = { ...dotkniecie, od: performance.now(), czeka: false, koniec: Infinity };
+  odliczDrugie(ochrona);
+}
+
+// Czas liczymy od chwili, gdy nowy ekran naprawdę widać, więc na wolnym telefonie jest go tyle samo.
+function odliczDrugie(ta) {
+  ta.koniec = Infinity;
+  requestAnimationFrame(() => requestAnimationFrame(() => { ta.koniec = performance.now() + CZAS_DRUGIEGO; }));
+}
+
+function pilnujDotkniecia(e) {
+  if (ochrona) {
+    // „timeStamp” to chwila dotknięcia, także gdy zajęty telefon obsługuje je później.
+    const kiedy = e.timeStamp;
+    const trwa = kiedy < ochrona.od + NAJDLUZSZE_COFANIE && (ochrona.czeka || kiedy < ochrona.koniec);
+    const tuSamo = Math.hypot(e.clientX - ochrona.x, e.clientY - ochrona.y) < TO_SAMO_MIEJSCE;
+    if (trwa && (ochrona.czeka || tuSamo)) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      return;
+    }
+    if (!trwa) ochrona = null;
+  }
+  if (e.type === 'click' && e.isTrusted) dotkniecie = { x: e.clientX, y: e.clientY };
+}
+// „mousedown”: pominięte dotknięcie nie ustawia też kursora w polu.
+for (const rodzaj of ['mousedown', 'click']) window.addEventListener(rodzaj, pilnujDotkniecia, true);
+window.addEventListener('popstate', () => {
+  if (!ochrona || !ochrona.czeka) return;
+  ochrona.czeka = false;
+  odliczDrugie(ochrona);
+}, true);
+
 function pokaz(nazwa) {
   ekran = nazwa;
   $('ekran-lista').hidden = nazwa !== 'lista';
@@ -78,6 +130,8 @@ function pokaz(nazwa) {
   $('ekran-powtorka').hidden = nazwa !== 'powtorka';
   $('ekran-chce-dodaj').hidden = nazwa !== 'chce-dodaj';
   $('ekran-butelka').hidden = nazwa !== 'butelka';
+  $('ekran-wlasne').hidden = nazwa !== 'wlasne';
+  $('ekran-popraw').hidden = nazwa !== 'popraw';
 }
 
 /* ---------- lista win ---------- */
@@ -451,7 +505,7 @@ async function usun() {
   // Przycisk „wstecz” mógł już cofnąć do listy.
   if (ekran !== 'szczegoly') return;
   zamknijSzczegoly();
-  history.back();
+  cofnij();
 }
 
 /* ---------- formularz ---------- */
@@ -467,6 +521,7 @@ function otworzFormularz({ edytowany = null, zListy = null, zDomu = null, ponown
     kolor: (w && w.kolor) || '', rodzaj: (w && w.rodzaj) || '',
     zdjecie: edytowany ? edytowany.zdjecie : null, miniatura: w ? w.miniatura : null,
     noweZdjecie: 0, numerZdjecia: 0, czytaZdjecie: false,
+    byloZdjecie: false, usunieteZdjecie: false,  // było po otwarciu formularza; ma zniknąć po „Zapisz”
     chceId: zListy ? zListy.pozycja.id : null,
     chceZdjecie: Boolean(zListy && zListy.miniatura),  // zdjęcie też przyszło z listy
     butelkaId: zDomu ? zDomu.butelka.id : null,  // „Otwieram”: ta butelka traci sztukę przy zapisie
@@ -486,6 +541,7 @@ function otworzFormularz({ edytowany = null, zListy = null, zDomu = null, ponown
   }
   if (ponownie) przeniesDane(ponownie);
   if (zDomu) przeniesButelke(zDomu);
+  wpis.byloZdjecie = Boolean(wpis.zdjecie || wpis.miniatura);
   wpis.stanPoczatkowy = stan();
   if (szkic) wypelnijZeSzkicu(szkic);
   pokazInformacje(Boolean(szkic));
@@ -539,6 +595,7 @@ function wypelnijZeSzkicu(szkic) {
     wpis.zdjecie = szkic.obrazy.zdjecie;
     wpis.miniatura = szkic.obrazy.miniatura;
   }
+  if (wpis.usunieteZdjecie) wpis.zdjecie = wpis.miniatura = null;
   wpis.szkicJest = wpis.szkicZawsze = true;
   wpis.szkicZdjecie = wpis.noweZdjecie;
 }
@@ -559,6 +616,7 @@ function stan() {
     ...POLA_TEKSTOWE.map((p) => $(p).value),
     wpis.ocena, wpis.kupie, wpis.kraj, wpis.region, wpis.szczepy, wpis.kolor, wpis.rodzaj,
     wpis.noweZdjecie, wpis.czytaZdjecie,
+    ...(wpis.usunieteZdjecie ? ['bez zdjęcia'] : []),  // tylko po usunięciu, żeby pasował stan ze szkicu z v2.1
   ]);
 }
 
@@ -710,8 +768,8 @@ async function przejdzDoWpisu() {
     pokazSzczegoly();
     pokaz('szczegoly');
     $('s-tresc').scrollTop = 0;
-    if (zeSzczegolow) history.back();
-    else history.replaceState({ e: 'szczegoly' }, '');
+    if (zeSzczegolow) cofnij();
+    else { pominDrugieDotkniecie(); history.replaceState({ e: 'szczegoly' }, ''); }
   } catch (blad) {
     console.error(blad);
     alert('Nie udało się otworzyć wpisu.');
@@ -799,6 +857,7 @@ async function wybranoZdjecie(e) {
     tenWpis.zdjecie = duze;
     tenWpis.noweZdjecie = numer;
     tenWpis.miniatura = male;
+    tenWpis.usunieteZdjecie = false;
   } catch (blad) {
     console.error(blad);
     if (!aktualne()) return;
@@ -814,15 +873,29 @@ async function wybranoZdjecie(e) {
   }
 }
 
+// Znika z formularza od razu, a z bazy dopiero po „Zapisz”. Zdjęcie wpisu, pozycji albo butelki, z której przyszło, zostaje.
+function usunZdjecie() {
+  if (!wpis || zapisuje) return;
+  wpis.numerZdjecia++;  // przerywa trwające wczytywanie
+  Object.assign(wpis, { czytaZdjecie: false, noweZdjecie: 0, zdjecie: null, miniatura: null, usunieteZdjecie: wpis.byloZdjecie });
+  $('zapisz').disabled = false;
+  $('blad-foto').hidden = true;
+  pokazZdjecie();
+  zapiszSzkic();
+}
+
 function pokazZdjecie() {
   // Gdy brakuje dużego zdjęcia, pokazujemy miniaturę.
   const obraz = wpis.zdjecie || wpis.miniatura;
-  pokazPodglad('', obraz);
+  pokazPodglad('', obraz, Boolean(wpis.oryginal && wpis.usunieteZdjecie));
   $('z-opisu').hidden = !obraz;
 }
 
 // przedrostek: '' to formularz wina, 'chce-' to „Chcę spróbować”, 'but-' to butelka.
-function pokazPodglad(przedrostek, obraz) {
+// zniknie: zapisane zdjęcie usunięto przy edycji, więc mówimy, kiedy zniknie na stałe.
+function pokazPodglad(przedrostek, obraz, zniknie = false) {
+  $(przedrostek + 'usun-zdjecie').hidden = !obraz;
+  $(przedrostek + 'foto-zniknie').hidden = !zniknie;
   const podglad = $(przedrostek + 'foto-podglad');
   if (podglad.src) URL.revokeObjectURL(podglad.src);
   podglad.removeAttribute('src');
@@ -908,15 +981,15 @@ async function zapisz(e) {
     miejsce: tekst('miejsce'),
     profil: tekst('profil'),
   };
-  // Zdjęcie zapisujemy tylko wtedy, gdy wybrano nowe.
+  // Zdjęcie zapisujemy tylko wtedy, gdy wybrano nowe. Usunięte znika z wpisu i z bazy.
   const zdjecie = wpis.noweZdjecie ? { ...wpis.zdjecie, id: wpis.id } : null;
-  if (zdjecie || !stary) {
+  if (zdjecie || wpis.usunieteZdjecie || !stary) {
     wino.zdjecieId = zdjecie ? wpis.id : null;
     wino.miniatura = wpis.miniatura;
   }
 
   try {
-    if (stary) await Baza.zmienWino(wino, zdjecie, stary.zdjecieId);
+    if (stary) await Baza.zmienWino(wino, zdjecie, stary.zdjecieId, wpis.usunieteZdjecie);
     else await Baza.dodajWino(wino, zdjecie, wpis.chceId, wpis.butelkaId);
   } catch (blad) {
     console.error(blad);
@@ -945,7 +1018,7 @@ async function zapisz(e) {
   }
   zapisuje = false;
   if (stary) {
-    ogladany = { wino, zdjecie: zdjecie || ogladany.zdjecie };
+    ogladany = { wino, zdjecie: zdjecie || (wpis.usunieteZdjecie ? null : ogladany.zdjecie) };
     pokazSzczegoly();
   } else if (powrotDoSzczegolow()) {
     // Po „Piję ponownie” pokazujemy nowy wpis.
@@ -961,6 +1034,7 @@ async function zapisz(e) {
 // Po „Spróbowałem” i „Otwieram” pokazujemy szczegóły nowego wpisu (C1), a „Lista” wraca do „Moich win”.
 function pokazZapisaneZListy(wino, zdjecie) {
   $('odrzuc').hidden = true;
+  pominDrugieDotkniecie();
   wpis = null;
   ustawZakladke('wina');
   ogladany = { wino, zdjecie };
@@ -986,9 +1060,10 @@ function zamknijFormularz() {
   if (cel === 'lista') pokazListeZakladki();
   else pokaz(cel);
   if (!pozaFormularzem) {
-    history.back();
+    cofnij();
     return;
   }
+  pominDrugieDotkniecie();
   pozaFormularzem = false;
   // „Wstecz” dwa razy cofnęło aż do listy, a pokazujemy szczegóły.
   if (cel === 'szczegoly' && (history.state && history.state.e) !== 'szczegoly') history.pushState({ e: 'szczegoly' }, '');
@@ -1008,6 +1083,7 @@ function pytajOOdrzucenie() {
 }
 
 function anuluj() {
+  if (!wpis) return;  // drugie dotknięcie: formularz jest już zamknięty
   if (wypelniony()) pytajOOdrzucenie();
   else zamknijFormularz();
 }
@@ -1021,6 +1097,7 @@ function wrocDoEdycji() {
 window.addEventListener('popstate', (e) => {
   const cel = (e.state && e.state.e) || 'lista';
   if (zdjecieWstecz(cel)) return;
+  if (wlasneWstecz(cel)) return;
   if (kopiaWstecz(cel)) return;
   if (chceWstecz(cel)) return;
   if (butelkaWstecz(cel)) return;
@@ -1062,7 +1139,7 @@ window.addEventListener('popstate', (e) => {
 
 // Odświeżenie lub zamknięcie karty z niezapisanym wpisem.
 window.addEventListener('beforeunload', (e) => {
-  if ((wpis && wypelniony()) || chceWypelnione() || butelkaZmieniona()) { e.preventDefault(); e.returnValue = ''; }
+  if ((wpis && wypelniony()) || chceWypelnione() || butelkaZmieniona() || nazwaZmieniona()) { e.preventDefault(); e.returnValue = ''; }
 });
 
 /* ---------- listy: kraj, region, szczepy ---------- */
@@ -1070,11 +1147,11 @@ window.addEventListener('beforeunload', (e) => {
 const wlasneTypu = (typ) => wlasne.filter((w) => w.typ === typ);
 const kraje = () => [...Object.keys(REGIONY), ...wlasneTypu('kraj').map((w) => w.nazwa)];
 
-function regiony(kraj) {
+// wszystkieMoje: własne regiony, z którymi porównujemy; przy poprawianiu bez poprawianego.
+function regiony(kraj, wszystkieMoje = wlasneTypu('region')) {
   // Region dodany kiedyś przez właściciela nie powtarza się, gdy trafił też na gotową listę.
   // Własny region bez kraju dostaje na liście kraj z gotowej pozycji; zapisane dane się nie zmieniają.
   const ten = (w, nazwa, k) => (!w.kraj || w.kraj === k) && taSamaNazwa(w.nazwa, nazwa);
-  const wszystkieMoje = wlasneTypu('region');
   const gotowe = Object.entries(REGIONY)
     .filter(([k]) => !kraj || k === kraj)
     .flatMap(([k, r]) => r.map((nazwa) => ({ nazwa: (wszystkieMoje.find((w) => ten(w, nazwa, k)) || { nazwa }).nazwa, kraj: k })));
@@ -1115,7 +1192,7 @@ function otworzListe(typ, cel = wpis) {
 function zamknijListe() {
   if (ekran !== 'wybor') return;
   wrocZListy();
-  history.back();
+  cofnij();
 }
 
 function wrocZListy() {
@@ -1220,7 +1297,7 @@ async function start() {
   const schowajFiltry = () => {
     if (!wybierane) return;  // drugie dotknięcie nie może cofnąć dalej
     zamknijFiltry();
-    history.back();
+    cofnij();
   };
   $('filtry-zamknij').addEventListener('click', schowajFiltry);
   $('filtry-pokaz').addEventListener('click', () => {
@@ -1240,7 +1317,7 @@ async function start() {
       pokazZaznaczenia();
     });
   }
-  $('s-do-listy').addEventListener('click', () => history.back());
+  $('s-do-listy').addEventListener('click', () => cofnij());
   $('s-edytuj').addEventListener('click', () => otworzFormularz({ edytowany: ogladany }));
   $('s-ponownie').addEventListener('click', () => { if (ekran === 'szczegoly' && !usuwa) otworzFormularz({ ponownie: ogladany }); });
   $('s-usun').addEventListener('click', pytajOUsuniecie);
@@ -1253,21 +1330,24 @@ async function start() {
     szukajPoZdjeciu(wpis.zdjecie || wpis.miniatura);
   });
   $('usun-tak').addEventListener('click', usun);
-  $('usun-nie').addEventListener('click', () => { $('potwierdz-usuniecie').hidden = true; });
+  $('usun-nie').addEventListener('click', () => { $('potwierdz-usuniecie').hidden = true; pominDrugieDotkniecie(); });
   $('anuluj').addEventListener('click', anuluj);
   $('form').addEventListener('submit', zapisz);
   // To samo pytanie „Odrzucić zmiany?” dla wpisu, pozycji na liście i butelki.
   $('odrzuc-tak').addEventListener('click', () => {
+    if ($('odrzuc').hidden) return;  // drugie dotknięcie
     if (ekran === 'chce-dodaj') {
       if (doOtwarciaChce) przejdzZChce();
       else zamknijDodawanieChce();
     }
     else if (ekran === 'butelka') zamknijButelke();
+    else if (ekran === 'popraw') zamknijPoprawianie();
     else if (doOtwarcia) przejdzDoWpisu();
     else zamknijFormularz();
   });
   $('odrzuc-nie').addEventListener('click', () => {
-    if (ekran === 'butelka') { $('odrzuc').hidden = true; return; }
+    pominDrugieDotkniecie();
+    if (ekran === 'butelka' || ekran === 'popraw') { $('odrzuc').hidden = true; return; }
     if (ekran !== 'chce-dodaj') { wrocDoEdycji(); return; }
     doOtwarciaChce = null;
     $('odrzuc').hidden = true;
@@ -1277,6 +1357,7 @@ async function start() {
     $(przycisk).addEventListener('click', () => { zapiszSzkic(true); $(pole).click(); });
     $(pole).addEventListener('change', wybranoZdjecie);
   }
+  $('usun-zdjecie').addEventListener('click', usunZdjecie);
   $('mniej').addEventListener('click', () => ustawOcene(wpis.ocena - 0.5));
   $('wiecej').addEventListener('click', () => ustawOcene(wpis.ocena ? wpis.ocena + 0.5 : 1));
   $('wiecej-pol').addEventListener('click', () => rozwin($('szczegoly').hidden));
@@ -1305,7 +1386,7 @@ async function start() {
     if (e.key === 'Enter' && e.target.matches('input, #chce-nazwa, .jedna-linia')) { e.preventDefault(); e.target.blur(); }
   });
 
-  document.querySelectorAll('.otworz').forEach((p) => {
+  document.querySelectorAll('.otworz[data-lista]').forEach((p) => {
     p.addEventListener('click', () => otworzListe(p.dataset.lista));
   });
   $('zamknij').addEventListener('click', zamknijListe);
@@ -1323,6 +1404,7 @@ async function start() {
   przygotujChce();
   przygotujDom();
   przygotujOpis();
+  przygotujWlasne();
   przygotujZdjecie();
   // Offline. Nowa wersja włącza się po całkowitym zamknięciu i ponownym otwarciu.
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch((blad) => console.error(blad));

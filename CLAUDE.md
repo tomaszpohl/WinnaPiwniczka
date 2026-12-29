@@ -34,6 +34,9 @@ Pierwszeństwo przy sprzeczności: decyzja właściciela, potem specyfikacja, po
 - Butelki „W domu” leżą w magazynie `zdjecia` jako rekordy z polem `butelka`, żeby v2.0 nadal otwierała bazę (`decyzje.md`, 2026-12-29). Czytaj je przez `Baza.butelki()`, a same zdjęcia przez `Baza.zdjecia()`, które butelki pomija. Rekord musi mieć `typ` i `dane`, bo inaczej v2.0 nie wczyta własnej kopii.
 - Tekst od użytkownika i ze schowka wstawiaj przez `textContent`, nigdy jako HTML.
 - Przycisk „wstecz” w telefonie obsługuje historia przeglądarki (`popstate`). Nowe okno albo ekran musi go obsłużyć.
+- Przycisk, który cofa, woła `cofnij()`, a zamykający okno bez zmiany historii `pominDrugieDotkniecie()` (oba w `aplikacja.js`). Dopisz go do listy w `b-dotkniecia.spec.js`.
+- Wina i własne pozycje zmieniaj razem tylko przez `Baza.zmienWlasne()`: jedna transakcja, wszystko albo nic.
+- „Usuń zdjęcie” to osobna informacja (`usunieteZdjecie`), bo brak nowego zdjęcia znaczy „bez zmian”.
 - Publikacja: GitHub Pages z gałęzi `main`, https://tomaszpohl.github.io/WinnaPiwniczka/.
 
 ## Mapa plików
@@ -44,6 +47,7 @@ Pierwszeństwo przy sprzeczności: decyzja właściciela, potem specyfikacja, po
 | Lista, szczegóły, formularz, filtry, start | `aplikacja.js` |
 | „Chcę spróbować” i przełączanie zakładek | `chce.js` |
 | „W domu”: butelki, „Otwieram”, „Kupiłem”, „Mam w domu” | `dom.js` |
+| „Własne pozycje”: poprawianie i usuwanie | `wlasne.js` |
 | Zdjęcie na cały ekran | `zdjecie.js` |
 | Kopia danych i ustawienia | `kopia.js` |
 | „Wklej opis”: rozpoznawanie i okno | `opis.js` |
@@ -58,8 +62,9 @@ Pierwszeństwo przy sprzeczności: decyzja właściciela, potem specyfikacja, po
 - Uruchomienie wszystkich: `npm test`. Jeden plik: `npx playwright test 5-`. Pierwszy raz: `npm ci`, potem `npm run test:instalacja` (przeglądarka do testów).
 - Gdy przeglądarka jest już w systemie, a nie da się jej pobrać, podaj ścieżkę w zmiennej `PRZEGLADARKA_TESTOW`.
 - Playwright to jedyna zależność i służy tylko do testów. Aplikacja nadal nie ma zależności.
-- `testy/dane` powstało prawdziwym kodem v1.3, v1.5, v1.6, v1.8, v1.9 i v2.0. Nie poprawiaj tych plików ręcznie. Gdy nowa wersja zmienia dane, dodaj dane z poprzedniej: `node testy/przygotuj-dane.js v[numer]`, i dopisz ją do pętli w `1-aktualizacja.spec.js` i `2-kopia.spec.js`.
-- `0-powrot.spec.js` uruchamia prawdziwą v1.9 i v2.0 z historii repozytorium: aktualizacja, powrót i kopie w obie strony. Dla v2.0 także z butelkami. Potrzebuje pełnej historii (`git log`).
+- `testy/dane` powstało prawdziwym kodem v1.3, v1.5, v1.6, v1.8, v1.9, v2.0 i v2.1. Nie poprawiaj tych plików ręcznie. Gdy nowa wersja zmienia dane, dodaj dane z poprzedniej: `node testy/przygotuj-dane.js v[numer]`, i dopisz ją do pętli w `1-aktualizacja.spec.js` i `2-kopia.spec.js`.
+- `0-powrot.spec.js` uruchamia prawdziwą v1.9, v2.0 i v2.1 z historii repozytorium: aktualizacja, powrót i kopie w obie strony. Od v2.0 także z butelkami, a dla v2.1 z poprawionymi pozycjami i usuniętymi zdjęciami. Potrzebuje pełnej historii (`git log`).
+- Zwykłe kliknięcie w teście czeka, aż minie ochrona przed drugim dotknięciem (`pomoc.js`). Podwójne dotknięcia sprawdzaj przez `touchscreen.tap`.
 - Testy nie sprawdzają telefonu: aparatu, galerii, „Udostępnij” z Lens, prawdziwego schowka, klawiatury, instalacji ani pobrania nowej wersji. To sprawdza właściciel.
 - Testy zapisuj w repozytorium i dołączaj do paczki. Test, który został tylko w rozmowie, przepada.
 - Nowa funkcja ma nowy test. Naprawiony błąd ma test, który by go wykrył.

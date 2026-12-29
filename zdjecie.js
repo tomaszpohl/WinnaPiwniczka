@@ -46,7 +46,7 @@ function schowajZdjecie() {
 function zamknijZdjecie() {
   if (!zdjecieOtwarte) return;  // drugie dotknięcie nie może cofnąć dalej
   schowajZdjecie();
-  history.back();
+  cofnij();
 }
 
 // Przycisk „wstecz”. Zwraca true, gdy go obsłużył.

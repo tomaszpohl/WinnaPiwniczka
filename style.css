@@ -372,8 +372,10 @@ a.obrys-zloty { min-height: 52px; border-radius: 26px; font-size: 16px; }
 .chce-przyciski button { flex: 1 1 auto; padding: 0 8px; min-height: 48px; border: 1px solid var(--obrys); border-radius: 24px; background: none; font-size: 16px; font-weight: 700; }
 .chce-przyciski button:first-child { flex-grow: 2; border-color: var(--zloto); background: var(--zloto); color: var(--na-zlocie); }
 .chce-przyciski button:nth-child(2) { border: 2px solid var(--zloto); color: var(--zloto); }
-.chce-gora { align-items: stretch; }
-.chce-gora .rosnie, #chce-notatka { flex: 1 0 auto; }
+.usun-zdjecie { min-height: 48px; border: 1px solid var(--blad); border-radius: 16px; background: none; color: var(--blad); padding: 0 4px; font-size: 14px; font-weight: 600; }
+/* Nazwa jest tak wysoka jak zdjęcie, a pole tekstu wypełnia ją całą, więc działa dotknięcie w dowolnym miejscu. */
+#chce-p-nazwa, #but-p-nazwa { min-height: 140px; }
+#chce-nazwa, #but-nazwa { flex: 1 0 auto; }
 #chce-form { gap: 16px; }
 #chce-form textarea { padding: 4px 0; line-height: 1.35; overflow: hidden; }
 #chce-usun { margin-bottom: 12px; }
@@ -443,7 +445,7 @@ a.obrys-zloty { min-height: 52px; border-radius: 26px; font-size: 16px; }
 .okno-zdjecia .stopka { flex: none; width: 100%; max-width: 560px; margin: 0 auto; gap: 12px; }
 .okno-zdjecia .podpowiedz { font-size: 14px; }
 
-/* „W domu”: karta butelki (I1), formularz (K1, K2, K6), pusta zakładka (K3), okno „To wino już stoi w domu” (K4), „Mam w domu” (K5) */
+/* „W domu”: karta butelki (G1), formularz (G3, G4, G6), pusta zakładka (G8), okno „To wino już stoi w domu” (G5), „Mam w domu” (C1) */
 .butelka { background: var(--karta); border-radius: 20px; padding: 12px; display: flex; align-items: center; gap: 12px; }
 .butelka-dane { flex: 1; min-width: 0; min-height: 48px; border: 0; background: none; padding: 0; text-align: left; font-size: 16px; display: flex; align-items: center; gap: 12px; }
 .butelka-opis { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; overflow-wrap: anywhere; }
@@ -451,13 +453,12 @@ a.obrys-zloty { min-height: 52px; border-radius: 26px; font-size: 16px; }
 .butelka-rocznik { font-size: 14px; color: var(--szary); }
 .butelka-sztuk { font-size: 15px; font-weight: 700; color: var(--zloto); }
 .butelka-otwieram { flex: none; min-height: 48px; border: 0; border-radius: 24px; background: var(--zloto); color: var(--na-zlocie); padding: 0 14px; font-size: 16px; font-weight: 700; }
-#dom-pusto p { margin: 0; }
-#dom-pusto p + p { margin-top: 8px; font-size: 15px; line-height: 1.45; color: var(--szary); }
+#dom-pusto p, #wlasne-pusto p { margin: 0; }
+#dom-pusto p + p, #wlasne-pusto p + p { margin-top: 8px; font-size: 15px; line-height: 1.45; color: var(--szary); }
 .mam-w-domu { min-height: 52px; border: 2px solid var(--zloto); border-radius: 26px; background: var(--karta); font-size: 16px; font-weight: 700; }
 #but-form textarea { padding: 4px 0; line-height: 1.35; overflow: hidden; }
-#but-form .but-gora { align-items: stretch; }
-.but-sztuki { flex: 1; justify-content: space-between; padding-bottom: 10px; }
-.but-sztuki div { display: flex; align-items: center; gap: 8px; }
+.but-sztuki { flex-direction: row; align-items: center; justify-content: space-between; gap: 12px; }
+.but-sztuki div { flex: none; width: 180px; display: flex; align-items: center; gap: 8px; }
 .pole.but-sztuki input { flex: 1; height: 48px; font-size: 22px; font-weight: 700; text-align: center; }
 .but-sztuki button { flex: none; width: 48px; height: 48px; border: 1px solid var(--obrys); border-radius: 24px; background: none; padding: 0; font-size: 24px; font-weight: 700; }
 #but-usun { margin-top: 6px; }
@@ -471,3 +472,22 @@ a.obrys-zloty { min-height: 52px; border-radius: 26px; font-size: 16px; }
 .stoi-wino span { font-size: 14px; color: var(--szary); }
 .okno #stoi-ile { color: var(--tekst); }
 .okno p.stoi-uwaga { font-size: 15px; }
+
+/* Własne pozycje: wiersz w Ustawieniach, lista, poprawianie i pytanie przed usunięciem */
+.otworz.wlasna { padding: 8px 16px; gap: 12px; }
+.otworz.wlasna > span { gap: 2px; }
+.wlasna b { font-weight: 600; }
+#do-wlasnych { margin-bottom: 14px; }
+.wlasne-grupa { display: flex; flex-direction: column; gap: 6px; }
+.wlasne-grupa h2 { margin: 0; font-size: 16px; }
+#wlasne-grupy { display: flex; flex-direction: column; gap: 16px; }
+#wlasne-tresc { gap: 16px; padding-bottom: calc(20px + env(safe-area-inset-bottom)); }
+#wlasne-podpowiedz { line-height: 1.4; }
+#wl-form { gap: 12px; }
+#wl-form textarea { padding: 4px 0; line-height: 1.35; overflow: hidden; }
+.wl-obecna { font-size: 15px; line-height: 1.4; color: var(--szary); overflow-wrap: anywhere; }
+.wl-skutki { background: #4A3A12; border-radius: 16px; padding: 12px 14px; font-size: 15px; line-height: 1.4; overflow-wrap: anywhere; }
+.wl-skutki p { margin: 8px 0 0; }
+#potwierdz-wlasna .okno { max-height: 100%; overflow-y: auto; }
+#potwierdz-wlasna .okno > * { flex: none; }
+#potwierdz-wlasna h2 { overflow-wrap: anywhere; }

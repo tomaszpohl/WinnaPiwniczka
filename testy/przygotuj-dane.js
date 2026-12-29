@@ -1,7 +1,7 @@
 // Tworzy testy/dane: uruchamia prawdziwy kod starszych wersji z historii repozytorium i zapisuje to, co zostawił w bazie.
 // Do zwykłego „npm test” nie jest potrzebny. Uruchom, gdy trzeba dodać dane z nowej wersji:
-//   node testy/przygotuj-dane.js v2.1
-// Bez podania wersji tworzy od nowa v1.3, v1.5, v1.6, v1.8, v1.9 i v2.0.
+//   node testy/przygotuj-dane.js v2.2
+// Bez podania wersji tworzy od nowa v1.3, v1.5, v1.6, v1.8, v1.9, v2.0 i v2.1.
 'use strict';
 const { chromium, devices } = require('@playwright/test');
 const fs = require('node:fs');
@@ -41,13 +41,28 @@ async function przygotuj(przegladarka, wersja) {
   await strona.click('#zapisz');
   await strona.waitForSelector('#ekran-lista:not([hidden])');
 
-  // Tylko wymagane pola.
+  // Tylko wymagane pola. W v2.1 także własny region bez kraju.
   await czas();
-  await p.dodajWino(strona, { nazwa: 'Modra Łódka', data: '2026-11-19', ocena: 2 });
+  await p.noweWino(strona);
+  await p.wypelnij(strona, { nazwa: 'Modra Łódka', data: '2026-11-19', ocena: 2 });
+  if (druga >= 101) await dodajWlasna(strona, 'region', 'Duoro');
+  await strona.click('#zapisz');
+  await strona.waitForSelector('#ekran-lista:not([hidden])');
 
   // Zdjęcie i odpowiedź „nie”.
   await czas();
-  await p.dodajWino(strona, { nazwa: 'Zielony Lampion', data: '2026-11-20', ocena: 3, kupie: false, zdjecie: await p.etykieta(strona, '#2f5d3a') });
+  await p.noweWino(strona);
+  await p.wypelnij(strona, { nazwa: 'Zielony Lampion', data: '2026-11-20', ocena: 3, kupie: false, zdjecie: await p.etykieta(strona, '#2f5d3a') });
+  // W v2.1 własne pozycje z literówkami: kraj, jego region i szczep obok poprawnego.
+  if (druga >= 101) {
+    await dodajWlasna(strona, 'kraj', 'Zielona Wyspaa');
+    await dodajWlasna(strona, 'region', 'Dolina Bursztynwa');
+    await p.wybierzZListy(strona, 'szczep', 'Regent');
+    await dodajWlasna(strona, 'szczep', 'Rieslng');
+    await p.wybierzZListy(strona, 'szczep', ['Rondo', 'Riesling']);
+  }
+  await strona.click('#zapisz');
+  await strona.waitForSelector('#ekran-lista:not([hidden])');
 
   await czas();
   if (druga >= 4) {
@@ -57,6 +72,19 @@ async function przygotuj(przegladarka, wersja) {
       await czas();
       await p.dodajDoSprobowania(strona, 'Błękitna Latarnia', 'etykieta z latarnią', await p.etykieta(strona, '#23395b', 900, 1200));
     }
+    await strona.click('#z-wina');
+  }
+
+  // Od v2.1 butelki „W domu”: z wpisu ze zdjęciem i dodana ręcznie.
+  if (druga >= 101) {
+    await czas();
+    await p.otworzWpis(strona, 'Srebrna Sowa');
+    await strona.click('#s-dom');
+    await strona.fill('#but-sztuk', '2');
+    await strona.click('#but-zapisz');
+    await strona.waitForSelector('#dom-lista li');
+    await czas();
+    await p.dodajButelke(strona, { nazwa: 'Wzgórze Lisa', sztuk: 3, rocznik: '2022', cena: '35', notatka: 'na zimę' });
     await strona.click('#z-wina');
   }
 
@@ -88,11 +116,31 @@ async function przygotuj(przegladarka, wersja) {
     await zapiszBazy(strona, `szkic-chce-${wersja}.json`, ['winna-piwniczka', 'winna-piwniczka-szkic']);
   }
 
+  // Od v2.1 niezapisana butelka też ma szkic.
+  if (druga >= 101) {
+    await strona.click('#chce-anuluj');
+    await strona.click('#odrzuc-tak');
+    await strona.click('#z-dom');
+    await strona.click('#dom-dodaj');
+    await p.wypelnijButelke(strona, { nazwa: 'Niedokończona Butelka', sztuk: 4, zdjecie: await p.etykieta(strona, '#7a2036') });
+    await strona.waitForTimeout(1000);
+    await zapiszBazy(strona, `szkic-dom-${wersja}.json`, ['winna-piwniczka', 'winna-piwniczka-szkic']);
+  }
+
   await okno.close();
   await serwer.zamknij();
   fs.rmSync(folder, { recursive: true });
   if (bledy.length) throw new Error(`${wersja}: ${bledy.join('; ')}`);
   console.log('Gotowe:', wersja);
+}
+
+async function dodajWlasna(strona, typ, nazwa) {
+  await p.rozwin(strona);
+  await strona.click(`.otworz[data-lista="${typ}"]`);
+  await strona.fill('#szukaj', nazwa);
+  await strona.click('#dodaj-wlasna');
+  if (typ === 'szczep') await strona.click('#gotowe');
+  await strona.waitForSelector('#ekran-form:not([hidden])');
 }
 
 async function zapiszBazy(strona, plik, nazwy) {
@@ -106,7 +154,7 @@ async function zapiszBazy(strona, plik, nazwy) {
   const wersje = process.argv.slice(2);
   const przegladarka = await chromium.launch({ executablePath: process.env.PRZEGLADARKA_TESTOW || undefined });
   try {
-    for (const w of wersje.length ? wersje : ['v1.3', 'v1.5', 'v1.6', 'v1.8', 'v1.9', 'v2.0']) await przygotuj(przegladarka, w);
+    for (const w of wersje.length ? wersje : ['v1.3', 'v1.5', 'v1.6', 'v1.8', 'v1.9', 'v2.0', 'v2.1']) await przygotuj(przegladarka, w);
   } finally {
     await przegladarka.close();
   }

@@ -81,19 +81,12 @@ async function otwieramButelke(butelka) {
     const wpisZrodlowy = butelka.wpisId ? await Baza.wino(butelka.wpisId) : null;
     // Wpis mógł się zmienić. Pod inną nazwą to może być inne wino, więc jego danych nie bierzemy.
     const zrodlo = wpisZrodlowy && taSamaNazwa(wpisZrodlowy.nazwa, butelka.nazwa) ? wpisZrodlowy : null;
-    // Od v2.4 butelka ma swoje dane, więc z wpisu może przyjść najwyżej zdjęcie (58.1).
+    // Od v2.4 butelka ma swoje dane. Zdjęcie zawsze jest tylko z butelki, także gdy go nie ma (58.2).
     const skad = !butelka.wpisId || maNowePola(butelka) ? '' : zrodlo ? 'jest' : wpisZrodlowy ? 'inne' : 'brak';
-    const zdjecieButelki = butelka.zdjecieId ? await Baza.zdjecie(butelka.zdjecieId) : null;
-    const zdjecieWpisu = !butelka.miniatura && zrodlo && zrodlo.zdjecieId ? await Baza.zdjecie(zrodlo.zdjecieId) : null;
+    const zdjecie = (butelka.zdjecieId && await Baza.zdjecie(butelka.zdjecieId)) || null;
     if (ekran !== 'lista') return;
     przewiniecieDomu = $('widok-dom').scrollTop;
-    otworzFormularz({
-      zDomu: {
-        butelka, zrodlo, skad,
-        zdjecie: zdjecieButelki || zdjecieWpisu || null,
-        miniatura: butelka.miniatura || (zrodlo && zrodlo.miniatura) || null,
-      },
-    });
+    otworzFormularz({ zDomu: { butelka, zrodlo, skad, zdjecie, miniatura: butelka.miniatura || null } });
   } catch (blad) {
     console.error(blad);
     alert('Nie udało się otworzyć formularza.');

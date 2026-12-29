@@ -1,4 +1,4 @@
-// Aktualizacja z prawdziwej v1.9, v2.0, v2.1, v2.2 i v2.3, powrót do nich i kopie w obie strony. Kod starych wersji pochodzi z historii repozytorium.
+// Aktualizacja z prawdziwej v1.9, v2.0, v2.1, v2.2, v2.3 i v2.4, powrót do nich i kopie w obie strony. Kod starych wersji pochodzi z historii repozytorium.
 'use strict';
 const fs = require('node:fs');
 const os = require('node:os');
@@ -557,6 +557,102 @@ test('szkice z prawdziwej v2.3: edycja starej butelki i „Mam w domu” dostaj�
     expect(zapisana, nazwa).toMatchObject({ producent: 'Winnica Pod Lasem', kraj: 'Polska', region: 'Dolny Śląsk', szczepy: ['Riesling', 'Zmyślak'], kolor: 'białe', rodzaj: 'półwytrawne' });
     await okno.close();
   }
+  await serwer.zamknij();
+  fs.rmSync(folder, { recursive: true });
+});
+
+// v2.5 nie zmienia danych: „Otwieram” bez zdjęcia z wpisu (58.2) i łączenie takich samych regionów (60.2).
+test('v2.4 → obecna wersja → prawdziwa v2.4 → obecna wersja: dane i powtórzony region zostają, szkic „Otwieram” wraca ze zdjęciem (58.4), kopie w obie strony', async ({ browser, contextOptions, bledy }) => {
+  test.slow();
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'winna-powrot-'));
+  const serwer = await uruchom(folder);
+  const nowyTelefon = async (plik) => {
+    const okno = await browser.newContext({ ...contextOptions, baseURL: serwer.adres });
+    const strona = await okno.newPage();
+    await przygotujStrone(strona, bledy);
+    if (plik) await wstawStareDane(strona, plik);
+    await otworz(strona);
+    return strona;
+  };
+  const wszystko = async (strona) => { const s = await stanBazy(strona); return { ...s, magazyny: Object.fromEntries(Object.entries(s.magazyny).map(([m, r]) => [m, poNumerze(r)])) }; };
+  const format = (tresc) => JSON.parse(tresc.split('\n')[0]).dane.format;
+
+  // W prawdziwej v2.4: powtórzony region, butelka bez zdjęcia i przerwane „Otwieram” ze zdjęciem z wpisu.
+  const stare = JSON.parse(daneTestowe('baza-v2.4.json'));
+  stare.bazy['winna-piwniczka'].magazyny.wlasne.push(
+    { id: 'zmyslony-1', typ: 'region', nazwa: 'Szklany Las', kraj: 'Zielona Wyspaa' }, { id: 'zmyslony-2', typ: 'region', nazwa: 'szklany las', kraj: 'Zielona Wyspaa' },
+  );
+  kodWersji('v2.4', folder);
+  const telefon = await nowyTelefon(stare);
+  expect(await numer(telefon)).toBe('2.4');
+  await telefon.click('#z-dom');
+  await edytujButelke(telefon, 'Srebrna Sowa');
+  await telefon.click('#but-usun-zdjecie');
+  await telefon.click('#but-zapisz');
+  await expect(telefon.locator('#ekran-lista')).toBeVisible();
+  await telefon.click('#z-wina');
+  const kopia24 = (await zapiszKopie(telefon)).tresc;
+  await telefon.click('#do-listy');
+  await telefon.click('#z-dom');
+  await otwieram(telefon, 'Srebrna Sowa');
+  await widacObraz(telefon.locator('#foto-podglad'));
+  await telefon.fill('#notatka', 'przerwane');
+  await expect.poll(async () => (await szkice(telefon)).filter((r) => r.id === 'formularz').map((r) => r.dane.pola.notatka)).toEqual(['przerwane']);
+  const dane24 = await wszystko(telefon);
+  const szkice24 = await szkice(telefon);
+
+  // Aktualizacja niczego nie zmienia. Szkic wraca tak, jak go zostawiono, a zdjęcie można usunąć.
+  wgrajObecna(folder);
+  await otworz(telefon);
+  expect(await numer(telefon)).toBe('2.5');
+  expect(await wszystko(telefon)).toEqual(dane24);
+  expect(await szkice(telefon)).toEqual(szkice24);
+  await expect(telefon.locator('#notatka')).toHaveValue('przerwane');
+  await widacObraz(telefon.locator('#foto-podglad'));
+  await telefon.click('#anuluj');
+  await telefon.click('#odrzuc-tak');
+  await expect(telefon.locator('#ekran-lista')).toBeVisible();
+  expect(await wszystko(telefon)).toEqual(dane24);
+
+  // Otwarte od nowa: już bez zdjęcia. Ten szkic działa też w v2.4.
+  await otwieram(telefon, 'Srebrna Sowa');
+  await expect(telefon.locator('#foto-podglad')).toBeHidden();
+  await telefon.fill('#notatka', 'z v2.5');
+  await expect.poll(async () => (await szkice(telefon)).filter((r) => r.id === 'formularz').map((r) => r.dane.pola.notatka)).toEqual(['z v2.5']);
+  kodWersji('v2.4', folder);
+  await otworz(telefon);
+  expect(await numer(telefon)).toBe('2.4');
+  await expect(telefon.locator('#notatka')).toHaveValue('z v2.5');
+  await expect(telefon.locator('#foto-podglad')).toBeHidden();
+  expect(await wszystko(telefon)).toEqual(dane24);
+  await telefon.click('#anuluj');
+  await telefon.click('#odrzuc-tak');
+
+  // Poprawka kraju w obecnej wersji łączy regiony, a v2.4 otwiera i odczytuje wynik.
+  wgrajObecna(folder);
+  await otworz(telefon);
+  await poprawWlasna(telefon, 'Zielona Wyspaa', 'Zielona Wyspa');
+  await telefon.click('#do-ustawien');
+  const kopia25 = (await zapiszKopie(telefon)).tresc;
+  const dane25 = await wszystko(telefon);
+  expect(dane25.wersja).toBe(dane24.wersja);
+  expect(dane25.magazyny.wlasne.filter((w) => /szklany las/i.test(w.nazwa)).map((w) => w.kraj)).toEqual(['Zielona Wyspa']);
+  expect([format(kopia24), format(kopia25)]).toEqual([5, 5]);
+  const swiezy = await nowyTelefon();
+  await wczytajKopie(swiezy, kopia24);
+  await expect(komunikat(swiezy)).toContainText('Dodane: 3.');
+  // Dwa regiony różne tylko wielkością liter aplikacja wczytuje jako jeden, tak jak dotąd.
+  expect({ ...(await wszystko(swiezy)).magazyny, wlasne: null }).toEqual({ ...dane24.magazyny, wlasne: null });
+  kodWersji('v2.4', folder);
+  await otworz(telefon);
+  expect(await numer(telefon)).toBe('2.4');
+  expect(await wszystko(telefon)).toEqual(dane25);
+  const stary = await nowyTelefon();
+  await wczytajKopie(stary, kopia25);
+  await expect(komunikat(stary)).toContainText('Dodane: 3.');
+  expect((await wszystko(stary)).magazyny).toEqual(dane25.magazyny);
+
+  for (const t of [telefon, swiezy, stary]) await t.context().close();
   await serwer.zamknij();
   fs.rmSync(folder, { recursive: true });
 });

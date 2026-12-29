@@ -570,7 +570,7 @@ function przeniesDane({ wino, zdjecie }) {
   przejmijZdjecie(zdjecie);
 }
 
-// Wszystko z butelki, także puste pola (61.5). Tylko butelka sprzed v2.4 bierze resztę z wpisu, z którego pochodzi.
+// Wszystko z butelki, także puste pola (61.5) i brak zdjęcia (58.2). Tylko butelka sprzed v2.4 bierze resztę z wpisu, z którego pochodzi.
 function przeniesButelke({ butelka, zrodlo, zdjecie, miniatura }) {
   przeniesPola({ ...butelka, ...daneButelki(butelka, zrodlo) });
   wpis.miniatura = miniatura;

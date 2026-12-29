@@ -320,15 +320,57 @@ test.describe('przeniesione zdjęcie: usunięcie nie rusza miejsca, z którego p
     await bezOsieroconychZdjec(strona);
   });
 
-  // Tak było przed v2.2 i tak zostaje (zgłoszone właścicielowi).
-  test('„Otwieram” z butelki bez zdjęcia nadal bierze zdjęcie z wpisu', async ({ page }) => {
-    await page.click('#z-dom');
-    await edytujButelke(page, 'Srebrna Sowa');
+  // Ogólne 58 (58.2). Butelka z v2.1 nie ma swoich danych wina, a zapisana w obecnej wersji ma.
+  test('„Otwieram” po usunięciu zdjęcia z butelki: formularz i nowy wpis bez zdjęcia, a wcześniejszy wpis nadal je ma', async ({ page }) => {
+    await otworzWpis(page, 'Zielony Lampion');
+    await page.click('#s-dom');
+    await page.click('#but-zapisz');
+    const stary = await wino(page, 'Zielony Lampion');
+    const zdjecie = await zdjecieO(page, stary.zdjecieId);
+    await otwieram(page, 'Zielony Lampion');
+    await widacObraz(page.locator('#foto-podglad'));  // dopóki butelka ma zdjęcie, przechodzi
+    await page.click('#anuluj');
+    await edytujButelke(page, 'Zielony Lampion');
     await page.click('#but-usun-zdjecie');
     await page.click('#but-zapisz');
+    await otwieram(page, 'Zielony Lampion');
+    await widacBezZdjecia(page, '');
+    await expect(page.locator('#informacja')).toHaveText(/^Dane przeniesione z butelki\./);
+    expect(await page.evaluate(() => [wpis.kraj, wpis.region, wpis.szczepy])).toEqual([stary.kraj, stary.region, stary.szczepy]);
+    await page.fill('#nazwa', 'Otwarty Lampion');
+    await ustawOcene(page, 4);
+    await page.click('#zapisz');
+    await expect(page.locator('#s-bez-zdjecia')).toBeVisible();
+    expect(await wino(page, 'Otwarty Lampion')).toMatchObject({ zdjecieId: null, miniatura: null, kraj: stary.kraj, szczepy: stary.szczepy });
+    expect(await wino(page, 'Zielony Lampion')).toEqual(stary);
+    expect(await zdjecieO(page, stary.zdjecieId)).toEqual(zdjecie);
+  });
+
+  test('„Otwieram” z butelki bez zdjęcia sprzed v2.4: dane z wpisu, ale bez jego zdjęcia', async ({ page }) => {
+    const id = (await butelka(page, 'Srebrna Sowa')).id;
+    await page.evaluate(async (nr) => {
+      const b = await Baza.butelka(nr);
+      await Baza.zapiszButelke({ ...b, zdjecieId: null, miniatura: null }, null, null, true);
+    }, id);
+    await otworz(page);
+    const stary = await wino(page, 'Srebrna Sowa');
+    const zdjecie = await zdjecieO(page, stary.zdjecieId);
+    const przed = await butelka(page, 'Srebrna Sowa');
+    expect(przed.producent).toBeUndefined();
+    await page.click('#z-dom');
     await otwieram(page, 'Srebrna Sowa');
-    await widacObraz(page.locator('#foto-podglad'));
-    await expect(page.locator('#usun-zdjecie')).toBeVisible();
+    await widacBezZdjecia(page, '');
+    await expect(page.locator('#informacja')).toContainText('Resztę danych wina uzupełnił wcześniejszy wpis.');
+    await page.fill('#nazwa', 'Otwarta Sowa');
+    await ustawOcene(page, 4);
+    await page.click('#zapisz');
+    await expect(page.locator('#s-nazwa')).toHaveText('Otwarta Sowa');
+    expect(await wino(page, 'Otwarta Sowa')).toMatchObject({
+      zdjecieId: null, miniatura: null, producent: stary.producent, kraj: stary.kraj, region: stary.region, szczepy: stary.szczepy, kolor: stary.kolor, rodzaj: stary.rodzaj,
+    });
+    expect(await butelka(page, 'Srebrna Sowa')).toEqual({ ...przed, sztuk: przed.sztuk - 1 });
+    expect(await wino(page, 'Srebrna Sowa')).toEqual(stary);
+    expect(await zdjecieO(page, stary.zdjecieId)).toEqual(zdjecie);
   });
 });
 

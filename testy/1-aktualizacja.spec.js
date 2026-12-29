@@ -4,7 +4,7 @@ const {
   edytujPozycje, test, expect, otworz, stanBazy, wino, wstawStareDane, etykieta, widacObraz, rozwin, naLiscie, otworzWpis, polaSzczegolow, dodajWino,
 } = require('./pomoc');
 
-for (const wersja of ['v1.3', 'v1.5', 'v1.6', 'v1.8', 'v1.9', 'v2.0', 'v2.1', 'v2.3']) {
+for (const wersja of ['v1.3', 'v1.5', 'v1.6', 'v1.8', 'v1.9', 'v2.0', 'v2.1', 'v2.3', 'v2.4']) {
   test.describe('dane z ' + wersja, () => {
     let stare;
     test.beforeEach(async ({ page }) => {
@@ -15,7 +15,7 @@ for (const wersja of ['v1.3', 'v1.5', 'v1.6', 'v1.8', 'v1.9', 'v2.0', 'v2.1', 'v
     test('po aktualizacji nic nie znika i nic się nie zmienia', async ({ page }) => {
       const teraz = await stanBazy(page);
       expect(stare.magazyny.wina).toHaveLength(3);
-      expect(stare.magazyny.zdjecia).toHaveLength({ 'v1.9': 3, 'v2.0': 3, 'v2.1': 6, 'v2.3': 6 }[wersja] || 2);  // od v1.9 także zdjęcie z listy, od v2.1 dwie butelki i ich zdjęcie
+      expect(stare.magazyny.zdjecia).toHaveLength({ 'v1.9': 3, 'v2.0': 3, 'v2.1': 6, 'v2.3': 6, 'v2.4': 6 }[wersja] || 2);  // od v1.9 także zdjęcie z listy, od v2.1 dwie butelki i ich zdjęcie
       for (const [magazyn, rekordy] of Object.entries(stare.magazyny)) expect(teraz.magazyny[magazyn], magazyn).toEqual(rekordy);
       expect(teraz.wersja).toBeGreaterThanOrEqual(stare.wersja);
     });
@@ -71,7 +71,7 @@ for (const wersja of ['v1.3', 'v1.5', 'v1.6', 'v1.8', 'v1.9', 'v2.0', 'v2.1', 'v
   });
 }
 
-for (const wersja of ['v1.6', 'v1.8', 'v1.9', 'v2.0', 'v2.1', 'v2.3']) test(`szkic z ${wersja} wraca po aktualizacji i można go zapisać`, async ({ page }) => {
+for (const wersja of ['v1.6', 'v1.8', 'v1.9', 'v2.0', 'v2.1', 'v2.3', 'v2.4']) test(`szkic z ${wersja} wraca po aktualizacji i można go zapisać`, async ({ page }) => {
   await wstawStareDane(page, `szkic-${wersja}.json`);
   await otworz(page);
   await expect(page.locator('#ekran-form')).toBeVisible();
@@ -84,7 +84,7 @@ for (const wersja of ['v1.6', 'v1.8', 'v1.9', 'v2.0', 'v2.1', 'v2.3']) test(`szk
   expect(await naLiscie(page)).toHaveLength(4);
 });
 
-for (const wersja of ['v1.9', 'v2.0', 'v2.1', 'v2.3']) test(`szkic pozycji z ${wersja} wraca jako nowa pozycja i można go zapisać`, async ({ page }) => {
+for (const wersja of ['v1.9', 'v2.0', 'v2.1', 'v2.3', 'v2.4']) test(`szkic pozycji z ${wersja} wraca jako nowa pozycja i można go zapisać`, async ({ page }) => {
   await wstawStareDane(page, `szkic-chce-${wersja}.json`);
   await otworz(page);
   await expect(page.locator('#tytul-chce')).toHaveText('Chcę spróbować');
@@ -96,7 +96,7 @@ for (const wersja of ['v1.9', 'v2.0', 'v2.1', 'v2.3']) test(`szkic pozycji z ${w
   await expect(page.locator('#chce-lista li b')).toHaveText(['Niedokończona Pozycja', 'Błękitna Latarnia', 'Szary Zając']);
 });
 
-for (const wersja of ['v2.1', 'v2.3']) test(`szkic butelki z ${wersja} wraca, można usunąć jego zdjęcie i go zapisać`, async ({ page }) => {
+for (const wersja of ['v2.1', 'v2.3', 'v2.4']) test(`szkic butelki z ${wersja} wraca, można usunąć jego zdjęcie i go zapisać`, async ({ page }) => {
   await wstawStareDane(page, `szkic-dom-${wersja}.json`);
   await otworz(page);
   await expect(page.locator('#but-informacja')).toHaveText('Przywrócono niezapisaną butelkę.');

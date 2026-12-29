@@ -35,8 +35,8 @@ Pierwszeństwo przy sprzeczności: decyzja właściciela, potem specyfikacja, po
 - Tekst od użytkownika i ze schowka wstawiaj przez `textContent`, nigdy jako HTML.
 - Przycisk „wstecz” w telefonie obsługuje historia przeglądarki (`popstate`). Nowe okno albo ekran musi go obsłużyć.
 - Przycisk, który cofa, woła `cofnij()`, a zamykający okno bez zmiany historii albo otwierający pytanie o usunięcie `pominDrugieDotkniecie()` (oba w `aplikacja.js`). Dopisz go do listy w `b-dotkniecia.spec.js`.
-- Własne pozycje zmieniaj razem z winami, butelkami i „Chcę spróbować” tylko przez `Baza.zmienWlasne()`: jedna transakcja, wszystko albo nic.
-- Pola producent, kraj, region, szczepy, kolor, rodzaj i profil doszły do butelek i „Chcę spróbować” w v2.4 (w „Chcę spróbować” także rocznik, cena i miejsce). Zapisuj zawsze cały zestaw, także pusty. Brak zestawu (`maNowePola()`) znaczy „zapisane przed v2.4”: taka butelka bierze dane z wpisu, a kopia bez zestawu niczego nie kasuje. Nie dopisuj zestawu przy okazji.
+- Własne pozycje zmieniaj razem z winami, butelkami i „Chcę spróbować” tylko przez `Baza.zmienWlasne()`: jedna transakcja, wszystko albo nic. Kraj przy regionie może mieć inną pisownię niż na liście krajów, więc porównuj go przez `taSama()`, a nie znak w znak.
+- Pola producent, kraj, region, szczepy, kolor, rodzaj i profil doszły do butelek i „Chcę spróbować” w v2.4 (w „Chcę spróbować” także rocznik, cena i miejsce). Zapisuj zawsze cały zestaw, także pusty. Brak zestawu (`maNowePola()`) znaczy „zapisane przed v2.4”: taka butelka bierze dane z wpisu (ale nigdy zdjęcie), a kopia bez zestawu niczego nie kasuje. Nie dopisuj zestawu przy okazji.
 - Listy, podpowiedzi, „Szukaj po zdjęciu” i „Wklej opis” są wspólne dla trzech formularzy. Który jest otwarty, mówi `otwartyFormularz()`. Nowe pole dopisz do wzoru `wzor-szczegolow` w `index.html`.
 - „Usuń zdjęcie” to osobna informacja (`usunieteZdjecie`), bo brak nowego zdjęcia znaczy „bez zmian”.
 - Publikacja: GitHub Pages z gałęzi `main`, https://tomaszpohl.github.io/WinnaPiwniczka/.
@@ -65,14 +65,15 @@ Pierwszeństwo przy sprzeczności: decyzja właściciela, potem specyfikacja, po
 - Uruchomienie wszystkich: `npm test`. Jeden plik: `npx playwright test 5-`. Pierwszy raz: `npm ci`, potem `npm run test:instalacja` (przeglądarka do testów).
 - Gdy przeglądarka jest już w systemie, a nie da się jej pobrać, podaj ścieżkę w zmiennej `PRZEGLADARKA_TESTOW`.
 - Playwright to jedyna zależność i służy tylko do testów. Aplikacja nadal nie ma zależności.
-- `testy/dane` powstało prawdziwym kodem v1.3, v1.5, v1.6, v1.8, v1.9, v2.0, v2.1 i v2.3. Nie poprawiaj tych plików ręcznie. Gdy nowa wersja zmienia dane, dodaj dane z poprzedniej: `node testy/przygotuj-dane.js v[numer]`, i dopisz ją do pętli w `1-aktualizacja.spec.js` i `2-kopia.spec.js`.
-- `0-powrot.spec.js` uruchamia prawdziwą v1.9, v2.0, v2.1, v2.2 i v2.3 z historii repozytorium: aktualizacja, powrót i kopie w obie strony. Od v2.0 także z butelkami, a dla v2.1 z poprawionymi pozycjami i usuniętymi zdjęciami, a dla v2.3 z nowymi polami i szkicami. Potrzebuje pełnej historii (`git log`).
+- `testy/dane` powstało prawdziwym kodem v1.3, v1.5, v1.6, v1.8, v1.9, v2.0, v2.1, v2.3 i v2.4. Nie poprawiaj tych plików ręcznie. Gdy nowa wersja zmienia dane, dodaj dane z poprzedniej: `node testy/przygotuj-dane.js v[numer]`, i dopisz ją do pętli w `1-aktualizacja.spec.js` i `2-kopia.spec.js`.
+- `0-powrot.spec.js` uruchamia prawdziwą v1.9, v2.0, v2.1, v2.2, v2.3 i v2.4 z historii repozytorium: aktualizacja, powrót i kopie w obie strony. Od v2.0 także z butelkami, a dla v2.1 z poprawionymi pozycjami i usuniętymi zdjęciami, a dla v2.3 z nowymi polami i szkicami, a dla v2.4 z powtórzonym regionem i szkicem „Otwieram”. Potrzebuje pełnej historii (`git log`).
 - Zwykłe kliknięcie w teście czeka, aż minie ochrona przed drugim dotknięciem (`pomoc.js`). Podwójne dotknięcia sprawdzaj przez `touchscreen.tap`.
 - Testy nie sprawdzają telefonu: aparatu, galerii, „Udostępnij” z Lens, prawdziwego schowka, klawiatury, instalacji ani pobrania nowej wersji. To sprawdza właściciel.
 - Testy zapisuj w repozytorium i dołączaj do paczki. Test, który został tylko w rozmowie, przepada.
 - Nowa funkcja ma nowy test. Naprawiony błąd ma test, który by go wykrył.
 - Najpierw to, co najwięcej kosztuje przy błędzie: aktualizacja ze starszych danych, zapis i wczytanie kopii, usuwanie, szkic. Potem rozpoznawanie opisów, na końcu wygląd.
 - „Wklej opis”: poproś właściciela o 3–5 prawdziwych opisów. Do repozytorium wpisz zmyślone o tym samym układzie: taki sam początek zdania, kolejność i odmiana. Na prawdziwych sprawdź przed oddaniem i podaj wynik, np. „4 z 4”.
+- `f-regiony.spec.js` sprawdza poprawki nazw na losowych, zmyślonych danych, bez funkcji aplikacji, które je liczą. Uruchom go po każdej zmianie w `policzPoprawke()`.
 - Test nie może zależeć od dzisiejszej daty. Datę ustaw jawnie.
 - Czerwony test to błąd do wyjaśnienia. Nie osłabiaj sprawdzeń, żeby przeszedł.
 

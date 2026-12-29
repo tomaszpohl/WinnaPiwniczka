@@ -43,12 +43,24 @@ const zapisyPozycji = (pozycja, wszystkie, zapisy) => zapisy.filter((w) => wPozy
 function pozycjaDocelowa(pozycja, nazwa, wszystkie) {
   const inne = wszystkie.filter((w) => w.typ === pozycja.typ && w.id !== pozycja.id);
   if (pozycja.typ === 'region') {
-    const takie = regiony(pozycja.kraj, inne).filter((r) => taSama(r.nazwa, nazwa));
-    return takie.find((r) => !r.kraj) || (takie.length === 1 ? takie[0] : null);
+    // regiony() porównuje kraj co do znaku, a przy regionie może mieć inną pisownię, więc najpierw ją wyrównujemy.
+    const kraj = Object.keys(REGIONY).find((k) => taSama(k, pozycja.kraj)) || pozycja.kraj;
+    const takie = regiony(kraj, inne.map((w) => (taSama(w.kraj, kraj) ? { ...w, kraj } : w))).filter((r) => taSama(r.nazwa, nazwa));
+    const cel = takie.find((r) => !r.kraj) || (takie.length === 1 || (kraj && takie.length) ? takie[0] : null);
+    // Własny region bez kraju regiony() pokazuje z krajem gotowego, więc bez tego powstałby drugi taki sam.
+    return cel || (!kraj && inne.find((w) => !w.kraj && taSama(w.nazwa, nazwa))) || null;
   }
   const gotowe = pozycja.typ === 'kraj' ? Object.keys(REGIONY) : SZCZEPY;
   const znaleziona = [...inne.map((w) => w.nazwa), ...gotowe].find((n) => taSama(n, nazwa));
   return znaleziona ? { nazwa: znaleziona, kraj: '' } : null;
+}
+
+// Region połączył się z „cel”: z własnych takich samych zostaje jeden, z podaną pisownią kraju.
+// Zwraca { zostaje, usun }; zostaje = null, gdy jest tylko na gotowej liście.
+function jedenRegion(cel, kraj, inne) {
+  const takie = inne.filter((w) => w.typ === 'region' && taSama(w.nazwa, cel.nazwa) && taSama(w.kraj, cel.kraj));
+  const zostaje = takie.find((w) => w.nazwa === cel.nazwa) || takie[0];
+  return { zostaje: zostaje ? { ...zostaje, kraj: kraj || zostaje.kraj } : null, usun: takie.filter((w) => w !== zostaje).map((w) => w.id) };
 }
 
 // Nowa nazwa trafia na miejsce starej. Drugi raz ten sam szczep odpada, reszta zostaje w tej samej kolejności.
@@ -64,11 +76,14 @@ function policzPoprawke(wszystkie, zapisy, id, wpisana, teraz = '') {
   const nazwa = zwyklaNazwa(wpisana);
   if (!pozycja || !nazwa || nazwa === pozycja.nazwa) return null;
   const { typ } = pozycja;
-  const cel = pozycjaDocelowa(pozycja, nazwa, wszystkie);
+  let cel = pozycjaDocelowa(pozycja, nazwa, wszystkie);
+  // Region, który zostaje, i wina z uzupełnionym krajem dostają tę samą pisownię kraju: z listy krajów.
+  const krajZListy = typ === 'region' && cel && cel.kraj && pozycjaDocelowa({ typ: 'kraj' }, cel.kraj, wszystkie);
+  if (krajZListy) cel = { ...cel, kraj: krajZListy.nazwa };
   const nowa = cel ? cel.nazwa : nazwa;
   const poprawiony = new Map(zapisy.map((w) => [w.id, w]));
   const zmien = (wino, pola) => poprawiony.set(wino.id, { ...poprawiony.get(wino.id), ...pola });
-  const wynik = { cel, nowa, wlasne: [], usunWlasne: [], regiony: 0, dostanaKraj: 0, bezZmian: 0 };
+  const wynik = { cel, nowa, wlasne: [], usunWlasne: [], regiony: 0, polaczone: 0, dostanaKraj: 0, bezZmian: 0 };
 
   let dotyczy = zapisyPozycji(pozycja, wszystkie, zapisy);
   if (typ === 'region') {
@@ -83,18 +98,34 @@ function policzPoprawke(wszystkie, zapisy, id, wpisana, teraz = '') {
       if (uzupelnij) wynik.dostanaKraj++;
       zmien(w, uzupelnij ? { region: nowa, kraj: krajCelu } : { region: nowa });
     }
+    if (cel) {
+      const { zostaje, usun } = jedenRegion(cel, krajZListy ? cel.kraj : '', wszystkie.filter((w) => w.id !== id));
+      wynik.usunWlasne.push(...usun);
+      if (zostaje && !wszystkie.some((w) => w.id === zostaje.id && w.kraj === zostaje.kraj)) wynik.wlasne.push(zostaje);
+    }
   } else if (typ === 'szczep') {
     for (const w of dotyczy) zmien(w, { szczepy: zmienSzczep(w.szczepy, pozycja.nazwa, nowa) });
   } else {
     for (const w of dotyczy) zmien(w, { kraj: nowa });
-    // Własne regiony idą za krajem. Gdy kraj docelowy ma już taki region, one też się łączą.
-    for (const r of wszystkie.filter((x) => x.typ === 'region' && x.kraj && taSama(x.kraj, pozycja.nazwa))) {
-      wynik.regiony++;
-      const celRegionu = cel && pozycjaDocelowa({ ...r, kraj: nowa }, r.nazwa, wszystkie);
-      if (!celRegionu) { wynik.wlasne.push({ ...r, kraj: nowa }); continue; }
-      wynik.usunWlasne.push(r.id);
+    // Własne regiony idą za krajem. Gdy pod nową nazwą jest już taki region, łączą się, także gdy nie ma jej na liście krajów (60.2).
+    const jego = wszystkie.filter((x) => x.typ === 'region' && x.kraj && taSama(x.kraj, pozycja.nazwa));
+    const razem = new Map(wszystkie.filter((x) => x.typ === 'region' && !jego.includes(x)).map((x) => [x.id, x]));  // już pod właściwym krajem
+    const zmienione = new Set();
+    wynik.regiony = jego.length;
+    for (const r of jego) {
+      const celRegionu = pozycjaDocelowa({ ...r, kraj: nowa }, r.nazwa, [...razem.values()]);
+      if (!celRegionu) {
+        razem.set(r.id, { ...r, kraj: nowa });
+        zmienione.add(r.id);
+        continue;
+      }
+      const { zostaje, usun } = jedenRegion(celRegionu, nowa, [...razem.values()]);
+      for (const x of [r.id, ...usun]) { razem.delete(x); zmienione.delete(x); wynik.usunWlasne.push(x); }
+      if (zostaje && zostaje.kraj !== razem.get(zostaje.id).kraj) { razem.set(zostaje.id, zostaje); zmienione.add(zostaje.id); }
       for (const w of dotyczy) if (taSama(w.region, r.nazwa)) zmien(w, { region: celRegionu.nazwa });
     }
+    wynik.polaczone = wynik.usunWlasne.length;
+    wynik.wlasne.push(...[...zmienione].map((x) => razem.get(x)));
   }
   if (cel) wynik.usunWlasne.push(id);
   else wynik.wlasne.push({ ...pozycja, nazwa });
@@ -214,7 +245,8 @@ function pokazSkutki() {
     p.dostanaKraj && `Zapisy bez kraju dostaną też kraj: ${p.cel.kraj}.`,
   ] : [`Po „Zapisz” nazwa zmieni się na liście${ile ? ', w winach, butelkach i „Chcę spróbować”' : ''}.`];
   if (jegoRegiony) zdania.push(`Zmieni się też kraj przy własnych regionach: ${jegoRegiony}.`);
-  if (p && p.cel) zdania.push('Tego nie da się cofnąć.');
+  if (p && p.polaczone) zdania.push(`Takie same regiony się połączą: ${p.polaczone}.`);
+  if (p && (p.cel || p.polaczone)) zdania.push('Tego nie da się cofnąć.');
   $('wl-skutki-tytul').textContent = p && p.cel ? `„${p.cel.nazwa}” już jest na liście.` : `Zapisy z tą nazwą: ${ile}.`;
   $('wl-skutki-tekst').textContent = ' ' + zdania.filter(Boolean).join(' ');
   $('wl-bez-zmian').hidden = !(p && p.bezZmian);

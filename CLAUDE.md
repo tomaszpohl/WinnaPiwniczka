@@ -34,7 +34,7 @@ Pierwszeństwo przy sprzeczności: decyzja właściciela, potem specyfikacja, po
 - Butelki „W domu” leżą w magazynie `zdjecia` jako rekordy z polem `butelka`, żeby v2.0 nadal otwierała bazę (`decyzje.md`, 2026-12-29). Czytaj je przez `Baza.butelki()`, a same zdjęcia przez `Baza.zdjecia()`, które butelki pomija. Rekord musi mieć `typ` i `dane`, bo inaczej v2.0 nie wczyta własnej kopii.
 - Tekst od użytkownika i ze schowka wstawiaj przez `textContent`, nigdy jako HTML.
 - Przycisk „wstecz” w telefonie obsługuje historia przeglądarki (`popstate`). Nowe okno albo ekran musi go obsłużyć.
-- Przycisk, który cofa, woła `cofnij()`, a zamykający okno bez zmiany historii `pominDrugieDotkniecie()` (oba w `aplikacja.js`). Dopisz go do listy w `b-dotkniecia.spec.js`.
+- Przycisk, który cofa, woła `cofnij()`, a zamykający okno bez zmiany historii albo otwierający pytanie o usunięcie `pominDrugieDotkniecie()` (oba w `aplikacja.js`). Dopisz go do listy w `b-dotkniecia.spec.js`.
 - Wina i własne pozycje zmieniaj razem tylko przez `Baza.zmienWlasne()`: jedna transakcja, wszystko albo nic.
 - „Usuń zdjęcie” to osobna informacja (`usunieteZdjecie`), bo brak nowego zdjęcia znaczy „bez zmian”.
 - Publikacja: GitHub Pages z gałęzi `main`, https://tomaszpohl.github.io/WinnaPiwniczka/.
@@ -63,7 +63,7 @@ Pierwszeństwo przy sprzeczności: decyzja właściciela, potem specyfikacja, po
 - Gdy przeglądarka jest już w systemie, a nie da się jej pobrać, podaj ścieżkę w zmiennej `PRZEGLADARKA_TESTOW`.
 - Playwright to jedyna zależność i służy tylko do testów. Aplikacja nadal nie ma zależności.
 - `testy/dane` powstało prawdziwym kodem v1.3, v1.5, v1.6, v1.8, v1.9, v2.0 i v2.1. Nie poprawiaj tych plików ręcznie. Gdy nowa wersja zmienia dane, dodaj dane z poprzedniej: `node testy/przygotuj-dane.js v[numer]`, i dopisz ją do pętli w `1-aktualizacja.spec.js` i `2-kopia.spec.js`.
-- `0-powrot.spec.js` uruchamia prawdziwą v1.9, v2.0 i v2.1 z historii repozytorium: aktualizacja, powrót i kopie w obie strony. Od v2.0 także z butelkami, a dla v2.1 z poprawionymi pozycjami i usuniętymi zdjęciami. Potrzebuje pełnej historii (`git log`).
+- `0-powrot.spec.js` uruchamia prawdziwą v1.9, v2.0, v2.1 i v2.2 z historii repozytorium: aktualizacja, powrót i kopie w obie strony. Od v2.0 także z butelkami, a dla v2.1 z poprawionymi pozycjami i usuniętymi zdjęciami. Potrzebuje pełnej historii (`git log`).
 - Zwykłe kliknięcie w teście czeka, aż minie ochrona przed drugim dotknięciem (`pomoc.js`). Podwójne dotknięcia sprawdzaj przez `touchscreen.tap`.
 - Testy nie sprawdzają telefonu: aparatu, galerii, „Udostępnij” z Lens, prawdziwego schowka, klawiatury, instalacji ani pobrania nowej wersji. To sprawdza właściciel.
 - Testy zapisuj w repozytorium i dołączaj do paczki. Test, który został tylko w rozmowie, przepada.

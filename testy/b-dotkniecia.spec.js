@@ -44,6 +44,10 @@ const PRZYCISKI = [
   ['Poprawianie: „Anuluj”', '#wl-anuluj', popraw],
   ['Poprawianie: „Zapisz”', '#wl-zapisz', async (s) => { await popraw(s); await s.fill('#wl-nazwa', 'Srebrnik'); }],
   ['Poprawianie: „Odrzuć zmiany”', '#odrzuc-tak', async (s) => { await popraw(s); await s.fill('#wl-nazwa', 'X'); await s.click('#wl-anuluj'); }],
+  // Czerwony przycisk w pytaniu bywa w tym samym miejscu, więc drugie dotknięcie nie może usunąć od razu (Ogólne 57).
+  ['Szczegóły: „Usuń wpis” tylko otwiera pytanie', '#s-usun', async (s) => { await otworzWpis(s, 'Srebrna Sowa'); await s.locator('#s-usun').scrollIntoViewIfNeeded(); }],
+  ['„Chcę spróbować”: „Usuń z listy” tylko otwiera pytanie', '#chce-usun', edycjaChce],
+  ['Butelka: „Usuń butelkę” tylko otwiera pytanie', '#but-usun', edycjaButelki],
   ['Własna pozycja: „Usuń z listy” tylko otwiera pytanie', '#wl-usun', popraw],
   ['Usuwanie własnej pozycji: „Anuluj”', '#wl-usun-nie', async (s) => { await popraw(s); await s.click('#wl-usun'); }],
   ['Usuwanie własnej pozycji: „Usuń z listy”', '#wl-usun-tak', async (s) => { await popraw(s); await s.click('#wl-usun'); }],
@@ -157,6 +161,26 @@ for (const [nazwa, przycisk, kroki] of PRZYCISKI) {
   });
 }
 
+for (const [nazwa, przycisk, tak, kroki] of [
+  ['„Chcę spróbować”', '#chce-usun', '#chce-usun-tak', edycjaChce], ['butelka', '#but-usun', '#but-usun-tak', edycjaButelki],
+]) {
+  test(`${nazwa}: po przeczytaniu pytania to samo miejsce na ekranie usuwa jak dotąd`, async ({ page }) => {
+    await wstawStareDane(page, 'baza-v2.1.json');
+    await otworz(page);
+    const ile = async () => { const { chce: c, zdjecia: z } = (await stanBazy(page)).magazyny; return c.length + z.filter((x) => x.butelka).length; };
+    await kroki(page);
+    await page.waitForTimeout(500);
+    const m = await wSrodek(page.locator(przycisk));
+    await page.touchscreen.tap(...m);
+    await page.waitForTimeout(500);
+    expect(await ile()).toBe(4);
+    await expect(page.locator(tak)).toBeVisible();
+    await page.touchscreen.tap(...m);
+    await expect(page.locator('#ekran-lista')).toBeVisible();
+    expect(await ile()).toBe(3);
+  });
+}
+
 test('spokojne drugie dotknięcie i dotknięcie w innym miejscu działają od razu', async ({ page }) => {
   await otworz(page);
   const srodek = async (id) => wSrodek(page.locator(id));
@@ -174,12 +198,12 @@ test('spokojne drugie dotknięcie i dotknięcie w innym miejscu działają od ra
 });
 
 // Pilnuje, żeby nowy przycisk nie ominął ochrony ani tej listy.
-test('każdy przycisk, który zamyka ekran albo okno, jest na liście testów i cofa przez cofnij()', async () => {
+test('każdy przycisk, który zamyka ekran albo okno albo pyta o usunięcie, jest na liście testów i cofa przez cofnij()', async () => {
   const index = fs.readFileSync(path.join(REPO, 'index.html'), 'utf8');
   const sprawdzane = new Set(PRZYCISKI.map(([, p]) => p));
   const zamykajace = [...index.matchAll(/<button[^>]*id="([^"]+)"[^>]*>([^<]+)</g)]
     .filter(([, , napis]) => /^(Anuluj|Zamknij|Lista|Ustawienia|Zapisz|Pokaż wina|Uzupełnij|Wróć .*|Odrzuć zmiany|Usuń (wpis|z listy|butelkę)|Pomiń.*|Zastąp.*)$/.test(napis.trim()))
-    .map(([, id]) => id).filter((id) => !['s-usun', 'chce-usun', 'but-usun', 'wl-usun'].includes(id));  // te cztery otwierają pytanie
+    .map(([, id]) => id);
   expect(zamykajace.length).toBeGreaterThan(30);
   expect(zamykajace.filter((id) => !sprawdzane.has('#' + id))).toEqual([]);
 

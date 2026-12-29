@@ -507,6 +507,7 @@ async function zwieksz() {
 
 function pytajOUsuniecieButelki() {
   if (ekran !== 'butelka' || !nowaButelka.oryginal || oknoButelki || butelkaZajeta || !$('odrzuc').hidden) return;
+  pominDrugieDotkniecie();  // czerwony przycisk w pytaniu leży prawie w tym samym miejscu
   const { nazwa, sztuk, notatka, miniatura } = nowaButelka.oryginal;
   $('tytul-usun-butelke').textContent = `Usunąć „${nazwa}”?`;
   const znikna = [`wszystkie sztuki (${sztuk})`, notatka && 'notatka', miniatura && 'zdjęcie'].filter(Boolean);

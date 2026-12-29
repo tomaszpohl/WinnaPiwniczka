@@ -421,6 +421,7 @@ async function zapiszChce(e) {
 
 function pytajOUsuniecieChce() {
   if (ekran !== 'chce-dodaj' || !nowaChce.oryginal || usuwana || chceZajete || !$('odrzuc').hidden) return;
+  pominDrugieDotkniecie();  // czerwony przycisk w pytaniu leży prawie w tym samym miejscu
   const pozycja = nowaChce.oryginal;
   document.activeElement.blur();
   usuwana = pozycja;

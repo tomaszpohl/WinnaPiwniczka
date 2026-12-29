@@ -1,4 +1,4 @@
-// Aktualizacja z prawdziwej v1.9, v2.0 i v2.1, powrót do nich i kopie w obie strony. Kod starych wersji pochodzi z historii repozytorium.
+// Aktualizacja z prawdziwej v1.9, v2.0, v2.1 i v2.2, powrót do nich i kopie w obie strony. Kod starych wersji pochodzi z historii repozytorium.
 'use strict';
 const fs = require('node:fs');
 const os = require('node:os');
@@ -335,6 +335,54 @@ test('szkic z usuniętym zdjęciem w prawdziwej v2.1: otwiera się, zdjęcie wra
   await widacObraz(telefon.locator('#foto-podglad'));
   expect(await stanBazy(telefon)).toEqual(przed);
   await okno.close();
+  await serwer.zamknij();
+  fs.rmSync(folder, { recursive: true });
+});
+
+// v2.3 zmienia tylko ochronę przed drugim dotknięciem.
+test('v2.2 → obecna wersja → v2.2: dane się nie zmieniają, a kopie wczytują się w obie strony', async ({ browser, contextOptions, bledy }) => {
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'winna-powrot-'));
+  const serwer = await uruchom(folder);
+  const nowyTelefon = async (plik) => {
+    const okno = await browser.newContext({ ...contextOptions, baseURL: serwer.adres });
+    const strona = await okno.newPage();
+    await przygotujStrone(strona, bledy);
+    if (plik) await wstawStareDane(strona, plik);
+    await otworz(strona);
+    return strona;
+  };
+  const wszystko = async (strona) => Object.fromEntries(Object.entries((await stanBazy(strona)).magazyny).map(([m, r]) => [m, poNumerze(r)]));
+
+  kodWersji('v2.2', folder);
+  const telefon = await nowyTelefon('baza-v2.1.json');
+  expect(await numer(telefon)).toBe('2.2');
+  await poprawWlasna(telefon, 'Zielona Wyspaa', 'Zielona Wyspa');
+  await telefon.click('#do-ustawien');
+  const kopia22 = (await zapiszKopie(telefon)).tresc;
+  const dane22 = await wszystko(telefon);
+
+  wgrajObecna(folder);
+  await otworz(telefon);
+  expect(await numer(telefon)).not.toBe('2.2');
+  expect(await wszystko(telefon)).toEqual(dane22);
+  const pusty = await nowyTelefon();
+  await wczytajKopie(pusty, kopia22);
+  await expect(komunikat(pusty)).toContainText('Dodane: 3.');
+  expect(await wszystko(pusty)).toEqual(dane22);
+  await dodajWino(telefon, { nazwa: 'Nowe Wino' });
+  const kopia23 = (await zapiszKopie(telefon)).tresc;
+  const dane23 = await wszystko(telefon);
+
+  kodWersji('v2.2', folder);
+  await otworz(telefon);
+  expect(await numer(telefon)).toBe('2.2');
+  expect(await wszystko(telefon)).toEqual(dane23);
+  const stary = await nowyTelefon();
+  await wczytajKopie(stary, kopia23);
+  await expect(komunikat(stary)).toContainText('Dodane: 4.');
+  expect(await wszystko(stary)).toEqual(dane23);
+
+  for (const t of [telefon, pusty, stary]) await t.context().close();
   await serwer.zamknij();
   fs.rmSync(folder, { recursive: true });
 });

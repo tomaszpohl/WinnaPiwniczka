@@ -477,6 +477,7 @@ function zamknijSzczegoly() {
 }
 
 function pytajOUsuniecie() {
+  pominDrugieDotkniecie();
   $('tytul-usuwania').textContent = `Usunąć „${ogladany.wino.nazwa}”?`;
   $('blad-usuwania').hidden = true;
   $('usun-tak').disabled = false;

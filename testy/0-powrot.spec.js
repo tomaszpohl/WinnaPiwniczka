@@ -1,4 +1,4 @@
-// Aktualizacja z prawdziwej v1.9, v2.0, v2.1 i v2.2, powrót do nich i kopie w obie strony. Kod starych wersji pochodzi z historii repozytorium.
+// Aktualizacja z prawdziwej v1.9, v2.0, v2.1, v2.2 i v2.3, powrót do nich i kopie w obie strony. Kod starych wersji pochodzi z historii repozytorium.
 'use strict';
 const fs = require('node:fs');
 const os = require('node:os');
@@ -6,7 +6,7 @@ const path = require('node:path');
 const {
   test, expect, przygotujStrone, otworz, stanBazy, etykieta, widacObraz, dodajWino, dodajDoSprobowania, edytujPozycje, dodajZdjecieChce,
   dodajButelke, edytujButelke, otwieram, kartaButelki, butelki, butelkiZ, bezOsieroconychZdjec, ustawOcene, zapiszKopie, wczytajKopie, poNumerze,
-  wstawStareDane, daneTestowe, otworzWpis, polaSzczegolow, poprawWlasna, usunWlasna,
+  wstawStareDane, daneTestowe, wino, butelka, wypelnijPola, otworzWpis, polaSzczegolow, poprawWlasna, usunWlasna,
 } = require('./pomoc');
 const { uruchom } = require('./serwer');
 const { kodWersji, REPO } = require('./wersje');
@@ -16,6 +16,9 @@ function wgrajObecna(folder) {
 }
 const numer = async (strona) => strona.evaluate(() => WERSJA_APLIKACJI);
 const szkice = async (strona) => { const s = await stanBazy(strona, 'winna-piwniczka-szkic'); return s ? s.magazyny.szkic : []; };
+const ODRZUCONA = 'Nie wczytano kopii. Ta kopia pochodzi z innej wersji aplikacji. Zaktualizuj aplikację.';
+// Tylko te pola pozycji „Chcę spróbować” zna wersja przed v2.4. Resztę gubi przy wczytaniu kopii.
+const znaneWStarej = ({ id, nazwa, notatka, utworzono, zmieniono, zdjecieId, miniatura }) => JSON.parse(JSON.stringify({ id, nazwa, notatka, utworzono, zmieniono, zdjecieId, miniatura }));
 const komunikat = (strona) => strona.locator('#komunikat');
 
 test('v1.9 → obecna wersja → v1.9 → obecna wersja, na tych samych danych', async ({ browser, contextOptions, bledy }) => {
@@ -75,13 +78,18 @@ test('v1.9 → obecna wersja → v1.9 → obecna wersja, na tych samych danych',
   await expect(telefon.locator('#chce-lista li b').filter({ hasText: 'Szary Zając 2020' })).toBeVisible();
   await widacObraz(telefon.getByAltText('Etykieta Modra Łódka'));
 
-  // Kopia z obecnej wersji w pustej v1.9: wszystko oprócz daty zmiany.
+  // Kopię z nowymi polami pusta v1.9 odrzuca, a swoją po powrocie wczytuje: wszystko oprócz daty zmiany i nowych pól.
   const pusty = await nowyTelefon();
   await otworz(pusty);
   await wczytajKopie(pusty, kopia20);
+  await expect(komunikat(pusty)).toHaveText(ODRZUCONA);
+  await telefon.click('#z-wina');
+  await wczytajKopie(pusty, (await zapiszKopie(telefon)).tresc);
+  await telefon.click('#do-listy');
+  await telefon.click('#z-chce');
   await expect(komunikat(pusty)).toHaveText('Wczytano kopię. Dodane: 1. Zastąpione: 0. Pominięte: 0. Na listę „Chcę spróbować”: 2.');
   const wPustym = (await stanBazy(pusty)).magazyny;
-  const bezDaty = dane20.magazyny.chce.map(({ zmieniono, ...reszta }) => reszta);
+  const bezDaty = dane20.magazyny.chce.map((p) => { const { zmieniono, ...reszta } = znaneWStarej(p); return reszta; });
   expect(poNumerze(wPustym.chce)).toEqual(poNumerze(bezDaty));
   for (const m of ['wina', 'zdjecia']) expect(poNumerze(wPustym[m]), m).toEqual(poNumerze(dane20.magazyny[m]));
 
@@ -101,7 +109,9 @@ test('v1.9 → obecna wersja → v1.9 → obecna wersja, na tych samych danych',
   await telefon.click('#zastap');
   await expect(komunikat(telefon)).toHaveText('Wczytano kopię. Dodane: 0. Zastąpione: 0. Pominięte: 1. Na listę „Chcę spróbować”: 1. Zastąpione na liście „Chcę spróbować”: 1.');
   const koniec = (await stanBazy(telefon)).magazyny;
-  for (const m of ['wina', 'chce', 'zdjecia']) expect(poNumerze(koniec[m]), m).toEqual(poNumerze(dane19.magazyny[m]));
+  for (const m of ['wina', 'zdjecia']) expect(poNumerze(koniec[m]), m).toEqual(poNumerze(dane19.magazyny[m]));
+  // Pozycja zapisana wcześniej w v2.4 zachowuje nowe pola, bo kopia z v1.9 ich nie zna (61.21).
+  expect(poNumerze(koniec.chce).map(znaneWStarej)).toEqual(poNumerze(dane19.magazyny.chce));
 
   await telefon.context().close();
   await pusty.context().close();
@@ -286,17 +296,19 @@ test('v2.1 → obecna wersja → v2.1 → obecna wersja: poprawki, usunięte poz
   await expect(telefon.locator('#ekran-lista')).toBeVisible();
   await bezOsieroconychZdjec(telefon);
 
-  // Kopia z obecnej wersji w pustej v2.1: wszystko się wczytuje.
+  // Kopię z nowymi polami pusta v2.1 odrzuca, zamiast po cichu je zgubić (61.14).
   const pusty = await nowyTelefon();
   expect(await numer(pusty)).toBe('2.1');
   await wczytajKopie(pusty, kopia22);
-  await expect(komunikat(pusty)).toHaveText('Wczytano kopię. Dodane: 3. Zastąpione: 0. Pominięte: 0. Na listę „Chcę spróbować”: 2. Do „W domu”: 2 (5 szt.).');
-  expect((await wszystko(pusty)).magazyny).toEqual(dane22.magazyny);
+  await expect(komunikat(pusty)).toHaveText(ODRZUCONA);
 
   // Znowu obecna wersja: kopia z v2.1 po powrocie i oryginalna starsza kopia.
   await telefon.click('#z-wina');
   const kopiaPowrotu = (await zapiszKopie(telefon)).tresc;
   const danePowrotu = await wszystko(telefon);
+  await wczytajKopie(pusty, kopiaPowrotu);
+  await expect(komunikat(pusty)).toHaveText('Wczytano kopię. Dodane: 3. Zastąpione: 0. Pominięte: 0. Na listę „Chcę spróbować”: 2. Do „W domu”: 2 (5 szt.).');
+  expect((await wszystko(pusty)).magazyny).toEqual({ ...danePowrotu.magazyny, chce: danePowrotu.magazyny.chce.map(znaneWStarej) });
   wgrajObecna(folder);
   await otworz(telefon);
   expect(await wszystko(telefon)).toEqual(danePowrotu);
@@ -383,6 +395,168 @@ test('v2.2 → obecna wersja → v2.2: dane się nie zmieniają, a kopie wczytuj
   expect(await wszystko(stary)).toEqual(dane23);
 
   for (const t of [telefon, pusty, stary]) await t.context().close();
+  await serwer.zamknij();
+  fs.rmSync(folder, { recursive: true });
+});
+
+// v2.4 dodaje pola w „Chcę spróbować” i w butelkach. Baza i nazwy magazynów zostają.
+test('v2.3 → v2.4 → prawdziwa v2.3 → v2.4: nowe pola zostają, także po edycji w v2.3, a kopie działają w obie strony', async ({ browser, contextOptions, bledy }) => {
+  test.slow();
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'winna-powrot-'));
+  const serwer = await uruchom(folder);
+  const nowyTelefon = async (plik) => {
+    const okno = await browser.newContext({ ...contextOptions, baseURL: serwer.adres });
+    const strona = await okno.newPage();
+    await przygotujStrone(strona, bledy);
+    if (plik) await wstawStareDane(strona, plik);
+    await otworz(strona);
+    return strona;
+  };
+  const wgraj23 = () => { kodWersji('v2.3', folder); fs.rmSync(path.join(folder, 'pola.js'), { force: true }); };
+  const wszystko = async (strona) => { const s = await stanBazy(strona); return { ...s, magazyny: Object.fromEntries(Object.entries(s.magazyny).map(([m, r]) => [m, poNumerze(r)])) }; };
+  const format = (tresc) => JSON.parse(tresc.split('\n')[0]).dane.format;
+  const PELNE = { producent: 'Winnica Pod Lasem', kraj: 'Polska', region: 'Dolny Śląsk', szczepy: ['Rieslng', 'Regent'], kolor: 'białe', rodzaj: 'wytrawne', profil: 'gruszka' };
+
+  wgraj23();
+  const telefon = await nowyTelefon('baza-v2.3.json');
+  expect(await numer(telefon)).toBe('2.3');
+  const dane23 = await wszystko(telefon);
+
+  // Aktualizacja niczego nie zmienia, a kopia ma stary format, dopóki nic nie zapisano w v2.4 (61.14).
+  wgrajObecna(folder);
+  await otworz(telefon);
+  expect(await wszystko(telefon)).toEqual(dane23);
+  const kopiaPrzed = (await zapiszKopie(telefon)).tresc;
+  expect(format(kopiaPrzed)).toBe(4);
+  await telefon.click('#do-listy');
+
+  // Pozycja i butelka ze wszystkimi polami, edycja butelki z v2.3 i poprawka własnej pozycji.
+  await telefon.click('#z-chce');
+  await telefon.click('#chce-dodaj');
+  await telefon.fill('#chce-nazwa', 'Cicha Dolina');
+  await wypelnijPola(telefon, 'chce-', { ...PELNE, rocznik: '2021', cena: '40', miejsce: 'Targ' });
+  await telefon.click('#chce-zapisz');
+  await expect(telefon.locator('#ekran-lista')).toBeVisible();
+  await telefon.click('#z-dom');
+  await telefon.click('#dom-dodaj');
+  await telefon.fill('#but-nazwa', 'Stary Dąb');
+  await wypelnijPola(telefon, 'but-', PELNE);
+  await telefon.click('#but-zapisz');
+  await expect(telefon.locator('#ekran-lista')).toBeVisible();
+  await edytujButelke(telefon, 'Srebrna Sowa');
+  await telefon.click('#but-wiecej');
+  await telefon.click('#but-zapisz');
+  await expect(telefon.locator('#ekran-lista')).toBeVisible();
+  await telefon.click('#z-wina');
+  await poprawWlasna(telefon, 'Rieslng', 'Riesling');
+  expect((await butelka(telefon, 'Stary Dąb')).szczepy).toEqual(['Riesling', 'Regent']);
+  await telefon.click('#do-ustawien');
+  const kopia24 = (await zapiszKopie(telefon)).tresc;
+  expect(format(kopia24)).toBe(5);
+  await telefon.click('#do-listy');
+  const dane24 = await wszystko(telefon);
+  expect(dane24.wersja).toBe(dane23.wersja);
+
+  // Powrót do prawdziwej v2.3: wszystko się otwiera i zostaje. Edycja w v2.3 nie gubi nowych pól.
+  wgraj23();
+  await otworz(telefon);
+  expect(await numer(telefon)).toBe('2.3');
+  expect(await wszystko(telefon)).toEqual(dane24);
+  await telefon.click('#z-chce');
+  await edytujPozycje(telefon, 'Cicha Dolina');
+  await telefon.fill('#chce-notatka', 'z v2.3');
+  await telefon.click('#chce-zapisz');
+  await expect(telefon.locator('#ekran-lista')).toBeVisible();
+  await telefon.click('#z-dom');
+  await edytujButelke(telefon, 'Stary Dąb');
+  await telefon.fill('#but-sztuk', '4');
+  await telefon.click('#but-zapisz');
+  await expect(telefon.locator('#ekran-lista')).toBeVisible();
+  const poEdycji = await wszystko(telefon);
+  const w24 = dane24.magazyny.chce.find((p) => p.nazwa === 'Cicha Dolina');
+  expect(poEdycji.magazyny.chce.find((p) => p.id === w24.id)).toEqual({ ...w24, notatka: 'z v2.3', zmieniono: '2026-12-26T11:00:00.000Z' });
+  const b24 = butelkiZ(dane24).find((b) => b.nazwa === 'Stary Dąb');
+  expect(await butelka(telefon, 'Stary Dąb')).toEqual({ ...b24, sztuk: 4, zmieniono: '2026-12-26T11:00:00.000Z' });
+
+  // Kopie: v2.3 wczytuje tę sprzed zmian, a kopię z nowymi polami odrzuca w całości.
+  const pusty = await nowyTelefon();
+  await wczytajKopie(pusty, kopia24);
+  await expect(komunikat(pusty)).toHaveText(ODRZUCONA);
+  expect((await stanBazy(pusty)).magazyny.wina).toEqual([]);
+  await wczytajKopie(pusty, kopiaPrzed);
+  await expect(komunikat(pusty)).toContainText('Dodane: 3.');
+  expect((await wszystko(pusty)).magazyny).toEqual(dane23.magazyny);
+
+  // Butelka dodana w v2.3 przez „Mam w domu” nie ma nowych pól.
+  await telefon.click('#z-wina');
+  await otworzWpis(telefon, 'Zielony Lampion');
+  await telefon.click('#s-dom');
+  await telefon.click('#but-zapisz');
+  await expect(telefon.locator('#ekran-lista')).toBeVisible();
+  await telefon.click('#z-wina');
+  const kopiaPowrotu = (await zapiszKopie(telefon)).tresc;
+  expect(format(kopiaPowrotu)).toBe(4);
+  const danePowrotu = await wszystko(telefon);
+
+  // Znowu v2.4: nic się nie zmieniło, a kopia zrobiona w v2.3 po powrocie ma w środku nowe pola mimo formatu 4.
+  wgrajObecna(folder);
+  await otworz(telefon);
+  expect(await wszystko(telefon)).toEqual(danePowrotu);
+  for (const [tresc, dane] of [[kopiaPowrotu, danePowrotu], [kopia24, dane24]]) {
+    const swiezy = await nowyTelefon();
+    await wczytajKopie(swiezy, tresc);
+    await expect(komunikat(swiezy)).toContainText('Dodane: 3.');
+    expect((await wszystko(swiezy)).magazyny).toEqual(dane.magazyny);
+    await swiezy.context().close();
+  }
+  await telefon.click('#z-dom');
+  await otwieram(telefon, 'Zielony Lampion');
+  expect(await telefon.evaluate(() => wpis.szczepy)).toEqual((await wino(telefon, 'Zielony Lampion')).szczepy);
+  await telefon.click('#anuluj');
+  await bezOsieroconychZdjec(telefon);
+
+  for (const t of [telefon, pusty]) await t.context().close();
+  await serwer.zamknij();
+  fs.rmSync(folder, { recursive: true });
+});
+
+test('szkice z prawdziwej v2.3: edycja starej butelki i „Mam w domu” dostają dane z wpisu, a szkic z v2.4 otwiera się w v2.3', async ({ browser, contextOptions, bledy }) => {
+  test.slow();
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'winna-powrot-'));
+  const serwer = await uruchom(folder);
+  const wgraj23 = () => { kodWersji('v2.3', folder); fs.rmSync(path.join(folder, 'pola.js'), { force: true }); };
+  const kroki = {
+    edycja: async (s) => { await s.click('#z-dom'); await edytujButelke(s, 'Srebrna Sowa'); },
+    'Mam w domu': async (s) => { await otworzWpis(s, 'Srebrna Sowa'); await s.click('#s-dom'); await s.fill('#but-rocznik', '2020'); },
+  };
+  for (const [nazwa, otworzFormularz] of Object.entries(kroki)) {
+    wgraj23();
+    const okno = await browser.newContext({ ...contextOptions, baseURL: serwer.adres });
+    const telefon = await okno.newPage();
+    await przygotujStrone(telefon, bledy);
+    await wstawStareDane(telefon, 'baza-v2.3.json');
+    await otworz(telefon);
+    await otworzFormularz(telefon);
+    await telefon.fill('#but-miejsce', 'Targ');
+    await expect.poll(async () => (await szkice(telefon)).filter((r) => r.id === 'dom-formularz').map((r) => r.dane.pola.miejsce), nazwa).toEqual(['Targ']);
+    wgrajObecna(folder);
+    await otworz(telefon);
+    await expect(telefon.locator('#but-miejsce'), nazwa).toHaveValue('Targ');
+    await expect(telefon.locator('#but-producent'), nazwa).toHaveValue('Winnica Pod Lasem');
+    await telefon.fill('#but-profil', 'z v2.4');
+    await expect.poll(async () => (await szkice(telefon)).filter((r) => r.id === 'dom-formularz').map((r) => r.dane.pola.profil), nazwa).toEqual(['z v2.4']);
+    // Szkic z v2.4 w prawdziwej v2.3 i z powrotem.
+    wgraj23();
+    await otworz(telefon);
+    await expect(telefon.locator('#but-miejsce'), nazwa).toHaveValue('Targ');
+    wgrajObecna(folder);
+    await otworz(telefon);
+    await telefon.click('#but-zapisz');
+    await expect(telefon.locator('#ekran-lista'), nazwa).toBeVisible();
+    const zapisana = (await butelki(telefon)).find((b) => b.miejsce === 'Targ');
+    expect(zapisana, nazwa).toMatchObject({ producent: 'Winnica Pod Lasem', kraj: 'Polska', region: 'Dolny Śląsk', szczepy: ['Riesling', 'Zmyślak'], kolor: 'białe', rodzaj: 'półwytrawne' });
+    await okno.close();
+  }
   await serwer.zamknij();
   fs.rmSync(folder, { recursive: true });
 });

@@ -204,7 +204,7 @@ test.describe('„Chcę spróbować” (Ogólne 46)', () => {
     await czekajNaSzkic(page, 'ocena', 4);
     const nowa = await otworzPonownie(page, bledy);
     await widacObraz(nowa.locator('#foto-podglad'));
-    await expect(nowa.locator('#informacja')).toContainText('Nazwa, notatka i zdjęcie przeniesione z listy.');
+    await expect(nowa.locator('#informacja')).toContainText('Dane i zdjęcie przeniesione z listy.');
     await nowa.click('#zapisz');
     await expect(nowa.locator('#s-nazwa')).toHaveText('Szary Zając');
     const { wina: w, zdjecia, chce } = (await stanBazy(nowa)).magazyny;

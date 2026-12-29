@@ -17,9 +17,6 @@ const Baza = (() => {
   const BUTELKI = IDBKeyRange.bound(PRZEDROSTEK, PRZEDROSTEK + '\uffff');
   const numerEtykiety = (id) => 'etykieta-' + id;
   const rekordButelki = (butelka) => ({ id: butelka.id, typ: 'image/jpeg', dane: new ArrayBuffer(0), butelka });
-  // Puste pola, które przy zwiększaniu liczby sztuk uzupełnia dodawana butelka.
-  const DO_UZUPELNIENIA = ['rocznik', 'cena', 'miejsce', 'notatka', 'wpisId'];
-
   function wstawButelke(zdjecia, butelka, zdjecie) {
     zdjecia.put(rekordButelki(butelka));
     if (zdjecie) zdjecia.put({ ...zdjecie, id: numerEtykiety(butelka.id) });
@@ -97,17 +94,22 @@ const Baza = (() => {
       t.objectStore('chce').delete(chceId);
       zdjecia.delete(chceId);
     }),
-    // „Zwiększ do … szt.”: zostają dane butelki o numerze „id”, a „nowa” uzupełnia tylko puste pola i brakujące zdjęcie.
+    // „Zwiększ do … szt.”: zostają dane butelki o numerze „id”, a „nowa” uzupełnia tylko puste pola (uzupelnijButelke) i brakujące zdjęcie.
+    // Butelka sprzed v2.4 najpierw dostaje dane ze swojego wpisu, w tej samej transakcji.
     // Przy edycji „nowa” jest już zapisana, więc po połączeniu znika.
-    zwiekszButelke: (id, nowa, zdjecie, chceId, teraz) => transakcja(['zdjecia', 'chce'], 'readwrite', (t) => {
+    zwiekszButelke: (id, nowa, zdjecie, chceId, teraz) => transakcja(['zdjecia', 'chce', 'wina'], 'readwrite', (t) => {
       const zdjecia = t.objectStore('zdjecia');
       const prosba = zdjecia.get(id);
       prosba.onsuccess = () => {
         if (!prosba.result) { t.abort(); return; }
         const stara = prosba.result.butelka;
+        if (maNowePola(stara) || !stara.wpisId) { polacz(stara, null); return; }
+        const wpisStarej = t.objectStore('wina').get(stara.wpisId);
+        wpisStarej.onsuccess = () => polacz(stara, wpisStarej.result);
+      };
+      const polacz = (stara, wpisStarej) => {
         // „dolaczona”: po tym numerze szkic wie, że te sztuki są już doliczone.
-        const razem = { ...stara, sztuk: stara.sztuk + nowa.sztuk, zmieniono: teraz, dolaczona: nowa.id };
-        for (const p of DO_UZUPELNIENIA) if (!razem[p] && nowa[p]) razem[p] = nowa[p];
+        const razem = { ...uzupelnijButelke(stara, nowa, wpisStarej), sztuk: stara.sztuk + nowa.sztuk, zmieniono: teraz, dolaczona: nowa.id };
         const brakZdjecia = !stara.miniatura && nowa.miniatura;
         if (brakZdjecia) Object.assign(razem, { miniatura: nowa.miniatura, zdjecieId: zdjecie ? numerEtykiety(id) : null });
         skasujButelke(zdjecia, nowa.id);
@@ -184,17 +186,23 @@ const Baza = (() => {
       }
     }),
     dodajWlasna: (pozycja) => transakcja(['wlasne'], 'readwrite', (t) => { t.objectStore('wlasne').add(pozycja); }),
-    // Poprawka, połączenie albo usunięcie własnej pozycji. Lista i wina zmieniają się w jednej transakcji: wszystko albo nic.
-    // licz(wlasne, wina) dostaje świeże dane z bazy i zwraca { wina, wlasne, usunWlasne } albo null, gdy nie ma czego zmieniać.
-    zmienWlasne: (licz) => transakcja(['wina', 'wlasne'], 'readwrite', (t) => {
-      const magazynWin = t.objectStore('wina');
-      const magazynWlasnych = t.objectStore('wlasne');
+    // Poprawka, połączenie albo usunięcie własnej pozycji. Lista, wina, „Chcę spróbować” i butelki zmieniają się w jednej transakcji: wszystko albo nic.
+    // licz(wlasne, zapisy) dostaje świeże dane z bazy i zwraca { zapisy, wlasne, usunWlasne } albo null, gdy nie ma czego zmieniać.
+    // „zapisy” to wina, pozycje i butelki razem. Numery się nie powtarzają, więc po nich wiadomo, gdzie który zapisać.
+    zmienWlasne: (licz) => transakcja(['wina', 'wlasne', 'chce', 'zdjecia'], 'readwrite', (t) => {
+      const [magazynWin, magazynWlasnych, magazynChce, zdjecia] = ['wina', 'wlasne', 'chce', 'zdjecia'].map((m) => t.objectStore(m));
       const wlasne = magazynWlasnych.getAll();
       const wina = magazynWin.getAll();
-      wina.onsuccess = () => {  // prośby kończą się po kolei, więc „wlasne” już jest
-        const zmiana = licz(wlasne.result, wina.result);
+      const chce = magazynChce.getAll();
+      const butelki = zdjecia.getAll(BUTELKI);
+      butelki.onsuccess = () => {  // prośby kończą się po kolei, więc reszta już jest
+        const zmiana = licz(wlasne.result, [...wina.result, ...chce.result, ...butelki.result.map((r) => r.butelka)]);
         if (!zmiana) return;
-        zmiana.wina.forEach((w) => magazynWin.put(w));
+        const zListy = new Set(chce.result.map((p) => p.id));
+        for (const zapis of zmiana.zapisy) {
+          if (zapis.id.startsWith(PRZEDROSTEK)) wstawButelke(zdjecia, zapis);
+          else (zListy.has(zapis.id) ? magazynChce : magazynWin).put(zapis);
+        }
         zmiana.wlasne.forEach((w) => magazynWlasnych.put(w));
         zmiana.usunWlasne.forEach((id) => magazynWlasnych.delete(id));
       };

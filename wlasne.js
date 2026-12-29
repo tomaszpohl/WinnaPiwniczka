@@ -12,13 +12,13 @@ const POZIOMY_WLASNYCH = ['ustawienia', 'wlasne', 'popraw', 'usun-wlasna'];  // 
 
 const zwyklaNazwa = (t) => (t || '').trim().replace(/\s+/g, ' ');
 const taSama = (a, b) => taSamaNazwa(a || '', b || '');
-// 1 wpis, 4 wpisy, 12 wpisów
-function ileWpisow(n) {
-  const wpisy = n % 10 >= 2 && n % 10 <= 4 && !(n % 100 >= 12 && n % 100 <= 14);
-  return `${n} ${n === 1 ? 'wpis' : wpisy ? 'wpisy' : 'wpisów'}`;
+// 1 zapis, 4 zapisy, 12 zapisów
+function ileZapisow(n) {
+  const zapisy = n % 10 >= 2 && n % 10 <= 4 && !(n % 100 >= 12 && n % 100 <= 14);
+  return `${n} ${n === 1 ? 'zapis' : zapisy ? 'zapisy' : 'zapisów'}`;
 }
 
-/* ---------- które wina i pozycje się zmieniają (bez zapisywania) ---------- */
+/* ---------- które zapisy i pozycje się zmieniają (bez zapisywania) ---------- */
 
 // Ten sam region może być w dwóch krajach, więc nazwa nie wystarcza.
 // Wino bez kraju należy do regionu z krajem tylko wtedy, gdy na listach nie ma innego regionu o tej nazwie.
@@ -36,7 +36,7 @@ function wPozycji(pozycja, wino, wszystkie) {
   return taSama(wino.region, pozycja.nazwa) && regionPasuje(pozycja, wino.kraj, wszystkie);
 }
 
-const winaPozycji = (pozycja, wszystkie, wina) => wina.filter((w) => wPozycji(pozycja, w, wszystkie));
+const zapisyPozycji = (pozycja, wszystkie, zapisy) => zapisy.filter((w) => wPozycji(pozycja, w, wszystkie));
 
 // Pozycja z listy, z którą połączy się poprawiana: { nazwa, kraj } albo null. Regiony tylko w tym samym kraju.
 // Region bez kraju łączy się, gdy taka nazwa jest na listach w jednym kraju.
@@ -57,25 +57,26 @@ function zmienSzczep(szczepy, stary, nowy) {
   return zmienione.filter((s, i) => !taSama(s, nowy) || zmienione.findIndex((x) => taSama(x, nowy)) === i);
 }
 
+// Zapisy to wina, pozycje „Chcę spróbować” i butelki razem (61.7). Zapis sprzed v2.4 może nie mieć tych pól.
 // Cała poprawka naraz: to samo liczy ekran przed zapisem i baza w trakcie zapisu.
-function policzPoprawke(wszystkie, wina, id, wpisana, teraz = '') {
+function policzPoprawke(wszystkie, zapisy, id, wpisana, teraz = '') {
   const pozycja = wszystkie.find((w) => w.id === id);
   const nazwa = zwyklaNazwa(wpisana);
   if (!pozycja || !nazwa || nazwa === pozycja.nazwa) return null;
   const { typ } = pozycja;
   const cel = pozycjaDocelowa(pozycja, nazwa, wszystkie);
   const nowa = cel ? cel.nazwa : nazwa;
-  const poprawiony = new Map(wina.map((w) => [w.id, w]));
+  const poprawiony = new Map(zapisy.map((w) => [w.id, w]));
   const zmien = (wino, pola) => poprawiony.set(wino.id, { ...poprawiony.get(wino.id), ...pola });
   const wynik = { cel, nowa, wlasne: [], usunWlasne: [], regiony: 0, dostanaKraj: 0, bezZmian: 0 };
 
-  let dotyczy = winaPozycji(pozycja, wszystkie, wina);
+  let dotyczy = zapisyPozycji(pozycja, wszystkie, zapisy);
   if (typ === 'region') {
     // Region bez kraju łączony z regionem, który ma kraj: wino z innym krajem do niego nie pasuje, a puste pole „Kraj” się uzupełnia (55.11).
     const krajCelu = !pozycja.kraj && cel ? cel.kraj : '';
     const pasujace = dotyczy.filter((w) => !krajCelu || !w.kraj || taSama(w.kraj, krajCelu));
     wynik.bezZmian = dotyczy.length - pasujace.length
-      + (pozycja.kraj ? wina.filter((w) => !w.kraj && taSama(w.region, pozycja.nazwa) && !dotyczy.includes(w)).length : 0);
+      + (pozycja.kraj ? zapisy.filter((w) => !w.kraj && taSama(w.region, pozycja.nazwa) && !dotyczy.includes(w)).length : 0);
     dotyczy = pasujace;
     for (const w of dotyczy) {
       const uzupelnij = krajCelu && !w.kraj;
@@ -99,24 +100,24 @@ function policzPoprawke(wszystkie, wina, id, wpisana, teraz = '') {
   else wynik.wlasne.push({ ...pozycja, nazwa });
 
   wynik.ile = dotyczy.length;
-  // Nową datę zmiany dostaje tylko wino, w którym coś się naprawdę zmieniło. Inne pola i zdjęcia zostają.
+  // Nową datę zmiany dostaje tylko zapis, w którym coś się naprawdę zmieniło. Inne pola i zdjęcia zostają.
   const inny = (a, b) => a.kraj !== b.kraj || a.region !== b.region || (a.szczepy || []).join('\n') !== (b.szczepy || []).join('\n');
-  wynik.wina = wina.filter((w) => inny(w, poprawiony.get(w.id))).map((w) => ({ ...poprawiony.get(w.id), zmieniono: teraz }));
+  wynik.zapisy = zapisy.filter((w) => inny(w, poprawiony.get(w.id))).map((w) => ({ ...poprawiony.get(w.id), zmieniono: teraz }));
   return wynik;
 }
 
-// Własny kraj znika razem ze swoimi własnymi regionami (55.8). Wina się nie zmieniają.
+// Własny kraj znika razem ze swoimi własnymi regionami (55.8). Zapisy się nie zmieniają.
 function policzUsuniecie(wszystkie, id) {
   const pozycja = wszystkie.find((w) => w.id === id);
   if (!pozycja) return null;
   const krajZostaje = pozycja.typ !== 'kraj' || pozycjaDocelowa(pozycja, pozycja.nazwa, wszystkie);
   const jegoRegiony = krajZostaje ? [] : wszystkie.filter((w) => w.typ === 'region' && w.kraj && taSama(w.kraj, pozycja.nazwa));
-  return { wina: [], wlasne: [], usunWlasne: [id, ...jegoRegiony.map((w) => w.id)], regiony: jegoRegiony.length };
+  return { zapisy: [], wlasne: [], usunWlasne: [id, ...jegoRegiony.map((w) => w.id)], regiony: jegoRegiony.length };
 }
 
 /* ---------- lista ---------- */
 
-const zapisaneWina = () => karty.map((k) => k.wino);
+const wszystkieZapisy = () => [...karty.map((k) => k.wino), ...pozycjeChce, ...butelki];
 
 function pokazLiczbeWlasnych() {
   $('ile-wlasnych').textContent = `Kraje, regiony i szczepy dodane przez Ciebie: ${wlasne.length}`;
@@ -126,10 +127,10 @@ function wierszWlasnej(pozycja) {
   const przycisk = element('button', 'otworz wlasna');
   przycisk.type = 'button';
   const opis = element('span');
-  const wpisy = ileWpisow(winaPozycji(pozycja, wlasne, zapisaneWina()).length);
+  const ile = ileZapisow(zapisyPozycji(pozycja, wlasne, wszystkieZapisy()).length);
   opis.append(
     element('b', '', pozycja.nazwa),
-    element('small', '', pozycja.typ === 'region' ? `${pozycja.kraj || 'Bez kraju'} · ${wpisy}` : wpisy),
+    element('small', '', pozycja.typ === 'region' ? `${pozycja.kraj || 'Bez kraju'} · ${ile}` : ile),
   );
   const znak = element('i', '', '›');
   znak.setAttribute('aria-hidden', 'true');
@@ -203,21 +204,21 @@ function wpisanoNazwe(pisane = null) {
 
 // Co się stanie po „Zapisz”. Zmienia się od razu przy pisaniu.
 function pokazSkutki() {
-  const wina = zapisaneWina();
+  const zapisy = wszystkieZapisy();
   const { id, typ, nazwa } = poprawiana;
-  const p = policzPoprawke(wlasne, wina, id, $('wl-nazwa').value);
-  const ile = p ? p.ile : winaPozycji(poprawiana, wlasne, wina).length;
+  const p = policzPoprawke(wlasne, zapisy, id, $('wl-nazwa').value);
+  const ile = p ? p.ile : zapisyPozycji(poprawiana, wlasne, zapisy).length;
   const jegoRegiony = p ? p.regiony : typ === 'kraj' ? wlasneTypu('region').filter((r) => r.kraj && taSama(r.kraj, nazwa)).length : 0;
   const zdania = p && p.cel ? [
-    `Po „Zapisz” obie pozycje się połączą, a „${nazwa}” zniknie. Wina, które dostaną nową nazwę: ${ileWpisow(ile)}.`,
-    p.dostanaKraj && `Wina bez kraju dostaną też kraj: ${p.cel.kraj}.`,
-  ] : [`Po „Zapisz” nazwa zmieni się na liście${ile === 0 ? '' : ile === 1 ? ' i w tym winie' : ' i w tych winach'}.`];
+    `Po „Zapisz” obie pozycje się połączą, a „${nazwa}” zniknie. Nową nazwę dostaną wina, butelki i „Chcę spróbować”, razem zapisów: ${ile}.`,
+    p.dostanaKraj && `Zapisy bez kraju dostaną też kraj: ${p.cel.kraj}.`,
+  ] : [`Po „Zapisz” nazwa zmieni się na liście${ile ? ', w winach, butelkach i „Chcę spróbować”' : ''}.`];
   if (jegoRegiony) zdania.push(`Zmieni się też kraj przy własnych regionach: ${jegoRegiony}.`);
   if (p && p.cel) zdania.push('Tego nie da się cofnąć.');
-  $('wl-skutki-tytul').textContent = p && p.cel ? `„${p.cel.nazwa}” już jest na liście.` : `Wina z tą nazwą: ${ileWpisow(ile)}.`;
+  $('wl-skutki-tytul').textContent = p && p.cel ? `„${p.cel.nazwa}” już jest na liście.` : `Zapisy z tą nazwą: ${ile}.`;
   $('wl-skutki-tekst').textContent = ' ' + zdania.filter(Boolean).join(' ');
   $('wl-bez-zmian').hidden = !(p && p.bezZmian);
-  $('wl-bez-zmian').textContent = p && p.bezZmian ? `Bez zmian zostanie: ${ileWpisow(p.bezZmian)} z tym regionem, bo nie ma kraju albo ma inny.` : '';
+  $('wl-bez-zmian').textContent = p && p.bezZmian ? `Bez zmian zostaną zapisy z tym regionem, które nie mają kraju albo mają inny. Razem: ${p.bezZmian}.` : '';
 }
 
 function zajmijWlasne(tak) {
@@ -225,7 +226,7 @@ function zajmijWlasne(tak) {
   for (const id of ['wl-zapisz', 'wl-anuluj', 'wl-usun', 'wl-usun-tak', 'wl-usun-nie']) $(id).disabled = tak;
 }
 
-// Zapis poprawki albo usunięcia, a potem odświeżenie listy win i własnych pozycji. Zwraca błąd albo null.
+// Zapis poprawki albo usunięcia, a potem odświeżenie trzech zakładek i własnych pozycji. Zwraca błąd albo null.
 async function zapiszWlasne(licz) {
   zajmijWlasne(true);
   try {
@@ -238,6 +239,8 @@ async function zapiszWlasne(licz) {
   try {
     wlasne = await Baza.wlasne();
     await pokazListe();
+    await pokazChce();
+    await pokazDom();
   } catch (blad) { console.error(blad); }
   return null;
 }
@@ -251,7 +254,7 @@ async function zapiszNazwe(e) {
   if (!nazwaZmieniona()) { zamknijPoprawianie(); return; }
   const { id } = poprawiana;
   const teraz = new Date().toISOString();
-  const blad = await zapiszWlasne((lista, wina) => policzPoprawke(lista, wina, id, nazwa, teraz));
+  const blad = await zapiszWlasne((lista, zapisy) => policzPoprawke(lista, zapisy, id, nazwa, teraz));
   if (blad) {
     $('wl-alert').textContent = blad.name === 'QuotaExceededError' ? 'Nie zapisano. Brakuje miejsca na telefonie.' : 'Nie zapisano. Spróbuj jeszcze raz.';
     $('wl-alert').hidden = false;
@@ -284,12 +287,12 @@ function pytajOUsuniecieWlasnej() {
   pominDrugieDotkniecie();  // czerwony przycisk w pytaniu leży prawie w tym samym miejscu
   document.activeElement.blur();
   const { id, typ, nazwa } = poprawiana;
-  const wpisy = ileWpisow(winaPozycji(poprawiana, wlasne, zapisaneWina()).length);
+  const razem = zapisyPozycji(poprawiana, wlasne, wszystkieZapisy()).length;
   const { regiony: ile } = policzUsuniecie(wlasne, id);
   $('tytul-usun-wlasna').textContent = `Usunąć „${nazwa}” z listy?`;
   $('opis-usun-wlasna').textContent = ile
-    ? `Kraj zniknie z listy, a razem z nim jego własne regiony: ${ile}. Wina zachowają nazwy kraju i regionów (${wpisy}).`
-    : `Pozycja zniknie tylko z listy ${LISTA_WLASNYCH[typ]}. Wina zachowają tę nazwę (${wpisy}).`;
+    ? `Kraj zniknie z listy, a razem z nim jego własne regiony: ${ile}. Wina, butelki i „Chcę spróbować” zachowają nazwy kraju i regionów (razem zapisów: ${razem}).`
+    : `Pozycja zniknie tylko z listy ${LISTA_WLASNYCH[typ]}. Wina, butelki i „Chcę spróbować” zachowają tę nazwę (razem zapisów: ${razem}).`;
   $('blad-usun-wlasna').hidden = true;
   $('potwierdz-wlasna').hidden = false;
   $('wl-usun-nie').focus();

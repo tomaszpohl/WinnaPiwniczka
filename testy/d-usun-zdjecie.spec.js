@@ -26,12 +26,15 @@ const FORMULARZE = {
     edytuj: async (s) => { await s.click('#z-chce'); await edytujPozycje(s, 'Błękitna Latarnia'); },
     nowy: async (s) => { await s.click('#z-chce'); await s.click('#chce-dodaj'); await s.fill('#chce-nazwa', 'Nowe'); },
     rekord: pozycja, poZapisie: '#ekran-lista', poNowym: '#ekran-lista', bez: {},
+    dochodzi: { producent: '', kraj: '', region: '', szczepy: [], kolor: '', rodzaj: '', profil: '', rocznik: '', cena: '', miejsce: '' },
   },
   butelka: {
     p: 'but-', nazwa: 'Srebrna Sowa', dodaj: dodajZdjecieButelki, szkic: 'dom-formularz', lista: (s) => s.click('#z-dom'),
     edytuj: async (s) => { await s.click('#z-dom'); await edytujButelke(s, 'Srebrna Sowa'); },
     nowy: async (s) => { await s.click('#z-dom'); await s.click('#dom-dodaj'); await s.fill('#but-nazwa', 'Nowe'); },
     rekord: butelka, poZapisie: '#ekran-lista', poNowym: '#ekran-lista', bez: { zdjecieId: null, miniatura: null },
+    // Butelka z v2.1 dostaje przy zapisie dane z wpisu (61.17).
+    dochodzi: { producent: 'Winnica Pod Lasem', kraj: 'Polska', region: 'Dolny Śląsk', szczepy: ['Riesling', 'Zmyślak'], kolor: 'białe', rodzaj: 'półwytrawne', profil: '' },
   },
 };
 
@@ -66,7 +69,7 @@ for (const [ktory, f] of Object.entries(FORMULARZE)) {
       await page.click(id('zapisz'));
       await expect(page.locator(f.poZapisie)).toBeVisible();
       const { zdjecieId, miniatura, ...reszta } = bylo;
-      expect(await f.rekord(page, f.nazwa)).toEqual({ ...reszta, ...f.bez, zmieniono: '2026-12-26T11:00:00.000Z' });
+      expect(await f.rekord(page, f.nazwa)).toEqual({ ...reszta, ...f.bez, ...f.dochodzi, zmieniono: '2026-12-26T11:00:00.000Z' });
       const po = await magazyny(page);
       const bezButelek = (m) => m.zdjecia.filter((z) => !z.butelka);
       expect(bezButelek(po)).toEqual(bezButelek(przed).filter((z) => z.id !== zdjecieId));
@@ -344,7 +347,7 @@ test('łączenie butelek po usunięciu zdjęcia: usunięte zdjęcie nie przechod
 
 /* ---------- kopia ---------- */
 
-test('kopia po usunięciu zdjęć ma ten sam format, a starsza kopia pyta przy winie i butelce i sama przywraca zdjęcie na liście (48.11)', async ({ page, drugi }) => {
+test('kopia po usunięciu zdjęć wczytuje się w pustej aplikacji, a starsza kopia pyta przy winie i butelce i sama przywraca zdjęcie na liście (48.11)', async ({ page, drugi }) => {
   for (const f of Object.values(FORMULARZE)) {
     await otworz(page);
     await f.edytuj(page);
@@ -354,7 +357,7 @@ test('kopia po usunięciu zdjęć ma ten sam format, a starsza kopia pyta przy w
   }
   await otworz(page);
   const kopia = (await zapiszKopie(page)).tresc;
-  expect(JSON.parse(kopia.split('\n')[0]).dane.format).toBe(4);
+  expect(JSON.parse(kopia.split('\n')[0]).dane.format).toBe(5);  // zapis w v2.4 dodał nowe pola
   await otworz(drugi);
   await wczytajKopie(drugi, kopia);
   await expect(drugi.locator('#komunikat')).toContainText('Dodane: 3.');

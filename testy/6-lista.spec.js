@@ -286,7 +286,9 @@ test.describe('zdjęcie w „Chcę spróbować” (Ogólne 46)', () => {
     await expect(page.locator('#chce-lista li').first()).toHaveClass('chce');
     const { chce, zdjecia } = await pozycja(page);
     expect(zdjecia.map((z) => z.id).sort()).toEqual(chce.filter((p) => p.zdjecieId).map((p) => p.id).sort());
-    expect(Object.keys(chce.find((p) => p.nazwa === 'Zielony Lampion')).sort()).toEqual(['id', 'nazwa', 'notatka', 'utworzono']);
+    expect(Object.keys(chce.find((p) => p.nazwa === 'Zielony Lampion')).sort()).toEqual([
+      'cena', 'id', 'kolor', 'kraj', 'miejsce', 'nazwa', 'notatka', 'producent', 'profil', 'region', 'rocznik', 'rodzaj', 'szczepy', 'utworzono',
+    ]);
   });
 
   test('miniatura jest ostra przy gęstości 3: pion, wąski pion i poziom', async ({ page }) => {
@@ -324,7 +326,7 @@ test.describe('zdjęcie w „Chcę spróbować” (Ogólne 46)', () => {
     const sprobowalem = page.getByRole('button', { name: 'Spróbowałem: Szary Zając' });
     await sprobowalem.click();
     await widacObraz(page.locator('#foto-podglad'));
-    await expect(page.locator('#informacja')).toHaveText('Nazwa, notatka i zdjęcie przeniesione z listy. Po zapisaniu wino zniknie z „Chcę spróbować”. Po „Anuluj” zostanie na liście.');
+    await expect(page.locator('#informacja')).toHaveText('Dane i zdjęcie przeniesione z listy. Po zapisaniu wino zniknie z „Chcę spróbować”. Po „Anuluj” zostanie na liście.');
     await page.click('#anuluj');  // nic nie zmieniono, więc bez pytania
     await expect(page.locator('#ekran-lista')).toBeVisible();
     await widacObraz(page.getByAltText('Etykieta Szary Zając'));
@@ -405,10 +407,12 @@ test.describe('zdjęcie w „Chcę spróbować” (Ogólne 46)', () => {
     await expect(page.locator('#chce-lista li b')).toHaveText(['Szary Zając']);
   });
 
-  test('w formularzu nie ma „Szukaj po zdjęciu” ani „Wklej opis”', async ({ page }) => {
+  test('„Szukaj po zdjęciu” i „Wklej opis” są w formularzu dopiero po dodaniu zdjęcia (od v2.4)', async ({ page }) => {
     await page.click('#z-chce');
     await page.click('#chce-dodaj');
+    const przyciski = page.getByRole('button', { name: /Szukaj po zdjęciu|Wklej opis/ });
+    await expect(przyciski).toHaveCount(0);
     await dodajZdjecieChce(page, await etykieta(page));
-    await expect(page.getByRole('button', { name: /Szukaj po zdjęciu|Wklej opis/ })).toHaveCount(0);
+    await expect(przyciski).toHaveCount(2);
   });
 });

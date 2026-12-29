@@ -192,7 +192,7 @@ test.describe('zły plik jest odrzucany w całości', () => {
   });
 });
 
-for (const wersja of ['v1.3', 'v1.5', 'v1.6', 'v1.8', 'v1.9', 'v2.0', 'v2.1']) {
+for (const wersja of ['v1.3', 'v1.5', 'v1.6', 'v1.8', 'v1.9', 'v2.0', 'v2.1', 'v2.3']) {
   test(`kopia z ${wersja} wczytuje się w obecnej aplikacji`, async ({ page, drugi }) => {
     const stare = (await wstawStareDane(drugi, `baza-${wersja}.json`)).bazy['winna-piwniczka'].magazyny;
     await otworz(page);
@@ -227,7 +227,7 @@ test('własna pozycja o tej samej nazwie nie dubluje się po wczytaniu', async (
   expect((await stanBazy(drugi)).magazyny.wlasne.map((w) => w.nazwa)).toEqual(['zmyslak']);
 });
 
-test('format pliku: 1 bez listy „Chcę spróbować”, 2 z listą; szkicu w kopii nie ma', async ({ page }) => {
+test('format pliku: 1 bez listy „Chcę spróbować”, 5 z pozycją zapisaną w v2.4 (61.14); szkicu w kopii nie ma', async ({ page }) => {
   const format = (tresc) => JSON.parse(tresc.split('\n')[0]).dane.format;
   await otworz(page);
   await dodajWino(page, { nazwa: 'Srebrna Sowa' });
@@ -236,7 +236,7 @@ test('format pliku: 1 bez listy „Chcę spróbować”, 2 z listą; szkicu w ko
   await dodajDoSprobowania(page, 'Szary Zając');
   await page.click('#z-wina');
   const kopia = await zapiszKopie(page);
-  expect(format(kopia.tresc)).toBe(2);
+  expect(format(kopia.tresc)).toBe(5);
   expect(kopia.tresc.trimEnd().split('\n').map((l) => JSON.parse(l).rekord)).toEqual(['naglowek', 'wino', 'chce', 'koniec']);
 });
 
@@ -252,10 +252,9 @@ test.describe('zdjęcia w „Chcę spróbować” (Ogólne 46)', () => {
     await strona.click('#z-wina');
   }
 
-  test('kopia ma format 3 i odtwarza zdjęcia w pustej aplikacji', async ({ page, drugi }) => {
+  test('kopia odtwarza zdjęcia w pustej aplikacji', async ({ page, drugi }) => {
     await zeZdjeciem(page);
     const kopia = await zapiszKopie(page);
-    expect(linie(kopia.tresc)[0].dane.format).toBe(3);
     await otworz(drugi);
     await wczytajKopie(drugi, kopia.tresc);
     await expect(komunikat(drugi)).toHaveText('Wczytano kopię. Dodane: 1. Zastąpione: 0. Pominięte: 0. Na listę „Chcę spróbować”: 2.');
@@ -270,10 +269,9 @@ test.describe('zdjęcia w „Chcę spróbować” (Ogólne 46)', () => {
     await porownajBazy(drugi, (await stanBazy(page)).magazyny);
   });
 
-  test('bez zdjęć na liście plik ma format 2 i takie same pola jak w v1.8', async ({ page }) => {
+  test('lista z v1.8 bez zmian daje plik w formacie 2 i takie same pola jak w v1.8', async ({ page }) => {
+    await wstawStareDane(page, 'baza-v1.8.json');
     await otworz(page);
-    await dodajDoSprobowania(page, 'Szary Zając', 'polecony przez sąsiadkę');
-    await page.click('#z-wina');
     const nowa = linie((await zapiszKopie(page)).tresc);
     const stara = linie(daneTestowe('kopia-v1.8.txt'));
     expect(nowa[0].dane.format).toBe(stara[0].dane.format);
@@ -538,10 +536,9 @@ test.describe('różnice w „Chcę spróbować” przy wczytaniu (Ogólne 48)',
     await porownajBazy(drugi, wzor);
   });
 
-  test('kopia z poprawioną pozycją zachowuje datę zmiany i nie zmienia formatu', async ({ page, drugi }) => {
+  test('kopia z poprawioną pozycją zachowuje datę zmiany', async ({ page, drugi }) => {
     await kopiaIZmiany(page);
     const kopia = (await zapiszKopie(page)).tresc;
-    expect(linie(kopia)[0].dane.format).toBe(3);
     await otworz(drugi);
     await wczytajKopie(drugi, kopia);
     await expect(komunikat(drugi)).toContainText('Na listę „Chcę spróbować”: 3.');

@@ -89,14 +89,15 @@ async function sprobowalem(pozycja) {
 
 /* ---------- formularz: dodawanie (D2) i edycja (D6) ---------- */
 
+const TEKSTY_CHCE = ['nazwa', 'notatka', 'producent', 'rocznik', 'cena', 'miejsce', 'profil'];
+const wartosciChce = () => czytajPola(FORMULARZE.chce, TEKSTY_CHCE);
+
 // Czy jest co odrzucić. Przy edycji liczy się tylko to, co różni się od zapisanej pozycji.
+// Liczy się otwarty formularz, także gdy na ekranie jest jego lista: inaczej szkic by wtedy zniknął.
 function chceWypelnione() {
-  if (ekran !== 'chce-dodaj') return false;
-  const { oryginal, noweZdjecie, usunieteZdjecie, czytaZdjecie } = nowaChce;
-  const zmieniony = (pole, bylo) => $(pole).value.trim() !== bylo.trim();
-  return noweZdjecie || usunieteZdjecie || czytaZdjecie
-    || zmieniony('chce-nazwa', oryginal ? oryginal.nazwa : '')
-    || zmieniony('chce-notatka', (oryginal && oryginal.notatka) || '');
+  if (!nowaChce) return false;
+  const { poczatek, noweZdjecie, usunieteZdjecie, czytaZdjecie } = nowaChce;
+  return noweZdjecie || usunieteZdjecie || czytaZdjecie || rozniaSie(wartosciChce(), poczatek);
 }
 
 function czyscBladChce() {
@@ -132,21 +133,22 @@ async function edytujChce(pozycja) {
 // szkic: formularz przywrócony po zamknięciu aplikacji. oryginal: edytowana pozycja, obecneZdjecie: jej duże zdjęcie.
 function wypelnijChce(szkic, oryginal, obecneZdjecie) {
   const obrazy = (szkic && szkic.obrazy) || {};
+  const zapisane = oryginal || {};
+  const poczatek = { nazwa: zapisane.nazwa || '', notatka: zapisane.notatka || '', ...wezPola(zapisane, POLA_POZYCJI) };
   nowaChce = {
-    id: oryginal ? oryginal.id : szkic ? szkic.id : nowyNumer(), oryginal,
+    id: oryginal ? oryginal.id : szkic ? szkic.id : nowyNumer(), oryginal, poczatek, sprawdzRocznik: Boolean(szkic && szkic.sprawdzRocznik),
     // noweZdjecie: wybrane w tym formularzu, więc jeszcze niezapisane. usunieteZdjecie: zapisane ma zniknąć po „Zapisz”.
     usunieteZdjecie: Boolean(szkic && szkic.usunieteZdjecie),
     noweZdjecie: Boolean(obrazy.zdjecie), zdjecie: obrazy.zdjecie || null, miniatura: obrazy.miniatura || null,
     numerZdjecia: 0, czytaZdjecie: false,
     szkicJest: Boolean(szkic), szkicZawsze: Boolean(szkic), szkicZdjecie: obrazy.zdjecie || null,
   };
-  const dane = szkic || oryginal || { nazwa: '', notatka: '' };
-  $('chce-nazwa').value = dane.nazwa;
-  $('chce-notatka').value = dane.notatka || '';
+  // Szkic sprzed v2.4 ma tylko nazwę i notatkę. Resztę bierzemy wtedy z zapisanej pozycji.
+  const wpisane = Object.fromEntries(Object.keys(poczatek).map((p) => [p, (szkic && szkic[p]) ?? poczatek[p]]));
+  wpiszPola(FORMULARZE.chce, TEKSTY_CHCE, wpisane);
+  pokazWybory(FORMULARZE.chce);
   $('tytul-chce').textContent = oryginal ? 'Edycja' : 'Chcę spróbować';
   $('chce-usun').hidden = !oryginal;
-  $('chce-stopka').classList.toggle('z-linia', Boolean(oryginal));
-  $('chce-form').classList.add('na-dole');
   $('chce-masz').hidden = true;
   $('chce-informacja').hidden = !szkic;
   $('chce-informacja').textContent = oryginal ? 'Przywrócono niezapisane zmiany.' : 'Przywrócono niezapisaną pozycję.';
@@ -157,12 +159,14 @@ function wypelnijChce(szkic, oryginal, obecneZdjecie) {
   czyscBladChce();
   for (const p of ['chce-zapisz', 'chce-anuluj', 'chce-usun']) $(p).disabled = false;
   pokaz('chce-dodaj');
-  $('chce-form').scrollTop = 0;
+  // Przy edycji wszystkie pola są od razu widoczne, tak jak w „Moich winach”.
+  rozwin(szkic && typeof szkic.rozwiniete === 'boolean' ? szkic.rozwiniete : Boolean(oryginal), FORMULARZE.chce);
   dopasujPolaChce();
+  $('chce-form').scrollTop = 0;
 }
 
 // Pole nazwy i notatki rośnie razem z tekstem, więc nic nie jest ucięte.
-const dopasujPolaChce = (pisane = null) => dopasujPola($('chce-form'), ['chce-nazwa', 'chce-notatka'], pisane);
+const dopasujPolaChce = (pisane = null) => dopasujPola($('chce-form'), ['chce-nazwa', 'chce-notatka', 'chce-profil'], pisane);
 
 // Wspólne z formularzem butelki. pisane: pole, w którym właściciel właśnie pisze.
 function dopasujPola(form, pola, pisane) {
@@ -343,7 +347,7 @@ function zapiszSzkicChce(zawsze) {
   const obrazy = !ta.szkicJest || ta.szkicZdjecie !== ta.zdjecie ? { zdjecie: ta.zdjecie, miniatura: ta.miniatura } : undefined;
   ta.szkicJest = true;
   ta.szkicZdjecie = ta.zdjecie;
-  const dane = { id: ta.id, nazwa: $('chce-nazwa').value, notatka: $('chce-notatka').value };
+  const dane = { id: ta.id, ...wartosciChce(), rozwiniete: !$('chce-szczegoly').hidden, sprawdzRocznik: ta.sprawdzRocznik };
   if (ta.usunieteZdjecie) dane.usunieteZdjecie = true;
   // Szkic edycji: po „zmieniono” poznajemy później, czy pozycja nie została już zapisana.
   if (ta.oryginal) Object.assign(dane, { edycja: true, zmieniono: ta.oryginal.zmieniono || '' });
@@ -375,8 +379,8 @@ async function zapiszChce(e) {
   e.preventDefault();
   if (chceZajete || ekran !== 'chce-dodaj' || nowaChce.czytaZdjecie) return;
   czyscBladChce();
-  const nazwa = $('chce-nazwa').value.trim();
-  if (!nazwa) {
+  const wartosci = przytnijPola(wartosciChce());
+  if (!wartosci.nazwa) {
     $('chce-b-nazwa').hidden = false;
     $('chce-p-nazwa').classList.add('zle');
     $('chce-nazwa').setAttribute('aria-invalid', 'true');
@@ -389,11 +393,9 @@ async function zapiszChce(e) {
   for (const p of ['chce-zapisz', 'chce-anuluj', 'chce-usun']) $(p).disabled = true;
   const { id, oryginal, noweZdjecie, usunieteZdjecie, miniatura } = nowaChce;
   const zdjecie = noweZdjecie ? { ...nowaChce.zdjecie, id } : null;
-  const notatka = $('chce-notatka').value.trim();
   const teraz = new Date().toISOString();
   // Data dodania ustala kolejność na liście, więc edycja jej nie zmienia.
-  const pozycja = oryginal ? { ...oryginal, nazwa, notatka, zmieniono: teraz } : { id, nazwa, notatka, utworzono: teraz };
-  // Bez zdjęcia pozycja ma taki sam układ jak w v1.8.
+  const pozycja = oryginal ? { ...oryginal, ...wartosci, zmieniono: teraz } : { id, ...wartosci, utworzono: teraz };
   if (zdjecie) Object.assign(pozycja, { zdjecieId: id, miniatura });
   else if (usunieteZdjecie) { delete pozycja.zdjecieId; delete pozycja.miniatura; }
   try {
@@ -517,8 +519,6 @@ function przygotujChce() {
   }
   $('chce-usun-zdjecie').addEventListener('click', usunZdjecieChce);
   $('chce-nazwa').addEventListener('input', wpisanoNazweChce);
-  // Przy pisaniu formularz stoi u góry: podpowiedzi rosną w dół i nie przesuwają pola nazwy.
-  $('chce-nazwa').addEventListener('focus', () => $('chce-form').classList.remove('na-dole'));
   $('chce-usun').addEventListener('click', pytajOUsuniecieChce);
   $('chce-usun-tak').addEventListener('click', usunZListy);
   $('chce-usun-nie').addEventListener('click', schowajUsuwanieChce);

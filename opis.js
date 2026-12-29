@@ -510,8 +510,9 @@ let propozycje = [];      // wiersze okna: { typ, wartosc, kraj, pewne, zaznaczo
 let pominietyRegion = null;  // region z innego kraju niż wybrany: { wiersz, kraj }
 
 async function wklejOpis() {
-  if (opisOtwarty || czytaSchowek || ekran !== 'form') return;
-  const tenWpis = wpis;
+  const f = otwartyFormularz();
+  if (opisOtwarty || czytaSchowek || !f || !mozna(f)) return;
+  const ten = f.stan();
   czytaSchowek = true;
   let tekst = null;
   try {
@@ -522,7 +523,7 @@ async function wklejOpis() {
   } finally {
     czytaSchowek = false;
   }
-  if (ekran !== 'form' || wpis !== tenWpis || opisOtwarty || !$('odrzuc').hidden) return;
+  if (f.stan() !== ten || opisOtwarty || !mozna(f)) return;
   document.activeElement.blur();
   opisOtwarty = true;
   history.pushState({ e: 'opis' }, '');
@@ -541,8 +542,13 @@ function pokazReczny() {
   panelOpisu('reczny');
 }
 
-const poleWypelnione = (typ) => (typ === 'szczep' ? wpis.szczepy.length > 0
-  : ['nazwa', 'rocznik', 'profil'].includes(typ) ? Boolean($(typ).value.trim()) : Boolean(wpis[typ]));
+// Okno działa nad każdym z trzech formularzy: „typ” to nazwa pola bez przedrostka.
+const poleOpisu = (typ) => $(otwartyFormularz().przed + typ);
+function poleWypelnione(typ) {
+  const s = otwartyFormularz().stan();
+  if (typ === 'szczep') return s.szczepy.length > 0;
+  return ['nazwa', 'rocznik', 'profil'].includes(typ) ? Boolean(poleOpisu(typ).value.trim()) : Boolean(s[typ]);
+}
 
 function rozpoznajOpis(tekst) {
   const r = Opis.rozpoznaj(tekst, wlasne);
@@ -555,7 +561,8 @@ function rozpoznajOpis(tekst) {
   propozycje = wszystkie.filter((p) => !zajete.includes(p.typ));
   // Region z innego kraju niż wpisany nie pasuje do formularza.
   pominietyRegion = null;
-  if (wpis.kraj) pominObcyRegion(wpis.kraj);
+  const { kraj: wybranyKraj } = otwartyFormularz().stan();
+  if (wybranyKraj) pominObcyRegion(wybranyKraj);
   const braki = ['kraj', 'region', 'szczep', 'kolor', 'rodzaj'].filter((t) => !poleWypelnione(t) && !wszystkie.some((p) => p.typ === t));
   const tekstBrakow = 'Nie rozpoznano: ' + braki.map((t) => NAZWY_OPISU[t].toLowerCase()).join(', ') + '. Sprawdź na etykiecie i wpisz ręcznie.';
 
@@ -659,7 +666,7 @@ function zmienPropozycje(p, srodek, zmien) {
   }
   const kraj = propozycje.find((x) => x.typ === 'kraj');
   otworzListe(p.typ, {
-    kraj: p.typ === 'region' ? wpis.kraj || (kraj ? kraj.wartosc : '') : p.typ === 'kraj' ? p.wartosc : '',
+    kraj: p.typ === 'region' ? otwartyFormularz().stan().kraj || (kraj ? kraj.wartosc : '') : p.typ === 'kraj' ? p.wartosc : '',
     region: p.typ === 'region' ? p.wartosc : '',
     szczepy: p.typ === 'szczep' ? [p.wartosc] : [],
     gotowe(nazwa, krajPozycji) {
@@ -694,28 +701,30 @@ function uzupelnijZOpisu() {
   if (!opisOtwarty) return;
   const wybrane = propozycje.filter((p) => p.zaznaczone && p.wartosc.trim() && !poleWypelnione(p.typ));
   if (!wybrane.length) return;
+  const f = otwartyFormularz();
+  const s = f.stan();
   const szczepy = [];
   for (const p of wybrane) {
     const wartosc = p.wartosc.trim();
     if (p.typ === 'szczep') szczepy.push(wartosc);
-    else if (['nazwa', 'rocznik', 'profil'].includes(p.typ)) $(p.typ).value = wartosc;
-    else wpis[p.typ] = wartosc;
+    else if (['nazwa', 'rocznik', 'profil'].includes(p.typ)) poleOpisu(p.typ).value = wartosc;
+    else s[p.typ] = wartosc;
   }
-  if (szczepy.length) wpis.szczepy = szczepy;
+  if (szczepy.length) s.szczepy = szczepy;
   // Ta sama reguła co w formularzu: region wskazuje kraj.
   const region = wybrane.find((p) => p.typ === 'region');
-  if (region && region.kraj) wpis.kraj = region.kraj;
+  if (region && region.kraj) s.kraj = region.kraj;
 
-  if (wybrane.some((p) => p.typ === 'nazwa')) czyscBlad('nazwa');
-  wpis.sprawdzRocznik = true;
+  if (wybrane.some((p) => p.typ === 'nazwa')) f.czyscBladNazwy();
+  s.sprawdzRocznik = true;
   zamknijOpis();
-  rozwin(true);
-  pokazWybory();
-  planujSzkic();
+  rozwin(true, f);
+  pokazWybory(f);
+  f.dopasuj();
+  f.planujSzkic();
 }
 
 function przygotujOpis() {
-  $('wklej-opis').addEventListener('click', wklejOpis);
   $('opis-zamknij').addEventListener('click', zamknijOpis);
   $('opis-wroc').addEventListener('click', zamknijOpis);
   $('opis-recznie').addEventListener('click', pokazReczny);

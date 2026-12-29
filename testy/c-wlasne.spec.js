@@ -47,10 +47,10 @@ test.describe('region: nazwa i właściwy kraj', () => {
   test('zmienia się tylko region w tym kraju; wino bez kraju, gdy nie ma innego takiego regionu', async ({ page }) => {
     await wstaw(page, WINA, [['region', 'Dolina Bursztynwa', 'Polska']]);
     await otworzWlasna(page, 'Dolina Bursztynwa', 'Dolina Bursztynowa');
-    await expect(skutki(page)).toHaveText(/Wina z tą nazwą: 2 wpisy\. Po „Zapisz” nazwa zmieni się na liście i w tych winach\.\s*$/);
+    await expect(skutki(page)).toHaveText(/Zapisy z tą nazwą: 2\. Po „Zapisz” nazwa zmieni się na liście, w winach, butelkach i „Chcę spróbować”\.\s*$/);
     const przed = await zapisane(page);
     await page.click('#wl-zapisz');
-    await expect(wlasnaPozycja(page, 'Dolina Bursztynowa')).toContainText('Polska · 2 wpisy');
+    await expect(wlasnaPozycja(page, 'Dolina Bursztynowa')).toContainText('Polska · 2 zapisy');
     const po = await zapisane(page);
     for (const n of ['W Polsce', 'Bez kraju']) expect(po[n], n).toEqual({ ...przed[n], region: 'Dolina Bursztynowa', zmieniono: TERAZ_ISO });
     for (const n of ['W Czechach', 'Nazwa w innych polach', 'Dolina Bursztynwa']) expect(po[n], n).toEqual(przed[n]);
@@ -62,8 +62,8 @@ test.describe('region: nazwa i właściwy kraj', () => {
     await doWlasnych(page);
     await page.locator('.wlasna', { hasText: 'Polska' }).click();
     await page.fill('#wl-nazwa', 'Dolina Bursztynowa');
-    await expect(skutki(page)).toContainText('Wina z tą nazwą: 1 wpis.');
-    await expect(page.locator('#wl-bez-zmian')).toHaveText('Bez zmian zostanie: 1 wpis z tym regionem, bo nie ma kraju albo ma inny.');
+    await expect(skutki(page)).toContainText('Zapisy z tą nazwą: 1.');
+    await expect(page.locator('#wl-bez-zmian')).toHaveText('Bez zmian zostaną zapisy z tym regionem, które nie mają kraju albo mają inny. Razem: 1.');
     await page.click('#wl-zapisz');
     await expect(page.locator('#ekran-wlasne')).toBeVisible();
     expect(await miejsca(page)).toMatchObject({ 'W Polsce': 'Polska/Dolina Bursztynowa', 'W Czechach': 'Czechy/Dolina Bursztynwa', 'Bez kraju': '/dolina  bursztynwa' });
@@ -100,7 +100,7 @@ test('szczep i kraj: tylko we właściwym polu, a pozostałe pola i zdjęcia zos
   await doWlasnych(page);
   await page.locator('.wlasne-grupa', { hasText: 'Szczepy' }).locator('.wlasna').click();
   await expect(page.locator('#tytul-popraw')).toHaveText('Popraw szczep');
-  await expect(skutki(page)).toContainText('Wina z tą nazwą: 1 wpis.');  // nazwa wina, producent i region się nie liczą
+  await expect(skutki(page)).toContainText('Zapisy z tą nazwą: 1.');  // nazwa wina, producent i region się nie liczą
   await page.fill('#wl-nazwa', 'Srebrnik');
   await page.click('#wl-zapisz');
   await expect(page.locator('#ekran-wlasne')).toBeVisible();
@@ -111,7 +111,7 @@ test('szczep i kraj: tylko we właściwym polu, a pozostałe pola i zdjęcia zos
 test('poprawka samej wielkości liter, akcentu albo spacji to nie połączenie; wino, które ma już dobrą nazwę, nie dostaje nowej daty', async ({ page }) => {
   await wstaw(page, [{ nazwa: 'A', szczepy: ['zmyslak'] }, { nazwa: 'B', szczepy: ['Zmyślak'] }], [['szczep', 'zmyslak']]);
   await otworzWlasna(page, 'zmyslak', '  Zmyślak ');
-  await expect(skutki(page)).toContainText('Wina z tą nazwą: 2 wpisy.');
+  await expect(skutki(page)).toContainText('Zapisy z tą nazwą: 2.');
   await expect(skutki(page)).not.toContainText('połączą');
   await page.click('#wl-zapisz');
   await expect(wlasnaPozycja(page, 'Zmyślak')).toBeVisible();
@@ -129,7 +129,7 @@ test.describe('połączenie z pozycją, która już jest na liście', () => {
     const przed = await wino(page, 'Zielony Lampion');
     expect(przed.szczepy).toEqual(['Regent', 'Rieslng', 'Rondo', 'Riesling']);
     await otworzWlasna(page, 'Rieslng', 'riesling');
-    await expect(skutki(page)).toHaveText(/„Riesling” już jest na liście\. Po „Zapisz” obie pozycje się połączą, a „Rieslng” zniknie\. Wina, które dostaną nową nazwę: 1 wpis\. Tego nie da się cofnąć\.\s*$/);
+    await expect(skutki(page)).toHaveText(/„Riesling” już jest na liście\. Po „Zapisz” obie pozycje się połączą, a „Rieslng” zniknie\. Nową nazwę dostaną wina, butelki i „Chcę spróbować”, razem zapisów: 1\. Tego nie da się cofnąć\.\s*$/);
     await page.click('#wl-zapisz');
     await expect(page.locator('#ekran-wlasne')).toBeVisible();
     await expect(wlasnaPozycja(page, 'Rieslng')).toHaveCount(0);
@@ -167,8 +167,8 @@ test.describe('połączenie z pozycją, która już jest na liście', () => {
       { nazwa: 'A', region: 'Duoro' }, { nazwa: 'B', kraj: 'Portugalia', region: 'Duoro' }, { nazwa: 'C', kraj: 'Hiszpania', region: 'Duoro' },
     ], [['region', 'Duoro']]);
     await otworzWlasna(page, 'Duoro', 'Douro');
-    await expect(skutki(page)).toContainText('Wina, które dostaną nową nazwę: 2 wpisy. Wina bez kraju dostaną też kraj: Portugalia. Tego nie da się cofnąć.');
-    await expect(page.locator('#wl-bez-zmian')).toHaveText('Bez zmian zostanie: 1 wpis z tym regionem, bo nie ma kraju albo ma inny.');
+    await expect(skutki(page)).toContainText('Nową nazwę dostaną wina, butelki i „Chcę spróbować”, razem zapisów: 2. Zapisy bez kraju dostaną też kraj: Portugalia. Tego nie da się cofnąć.');
+    await expect(page.locator('#wl-bez-zmian')).toHaveText('Bez zmian zostaną zapisy z tym regionem, które nie mają kraju albo mają inny. Razem: 1.');
     await page.click('#wl-zapisz');
     await expect(page.locator('#ekran-wlasne')).toBeVisible();
     expect(await miejsca(page)).toEqual({ A: 'Portugalia/Douro', B: 'Portugalia/Douro', C: 'Hiszpania/Duoro' });
@@ -194,9 +194,9 @@ test.describe('własny kraj i jego własne regiony', () => {
     await otworz(page);
     const przed = await magazyny(page);
     await otworzWlasna(page, 'Zielona Wyspaa', 'Zielona Wyspa');
-    await expect(skutki(page)).toContainText('Wina z tą nazwą: 1 wpis. Po „Zapisz” nazwa zmieni się na liście i w tym winie. Zmieni się też kraj przy własnych regionach: 1.');
+    await expect(skutki(page)).toContainText('Zapisy z tą nazwą: 1. Po „Zapisz” nazwa zmieni się na liście, w winach, butelkach i „Chcę spróbować”. Zmieni się też kraj przy własnych regionach: 1.');
     await page.click('#wl-zapisz');
-    await expect(wlasnaPozycja(page, 'Dolina Bursztynwa')).toContainText('Zielona Wyspa · 1 wpis');
+    await expect(wlasnaPozycja(page, 'Dolina Bursztynwa')).toContainText('Zielona Wyspa · 1 zapis');
     const po = await magazyny(page);
     expect(poNumerze(po.wina)).toEqual(poNumerze(przed.wina.map((w) => (w.kraj === 'Zielona Wyspaa' ? { ...w, kraj: 'Zielona Wyspa', zmieniono: TERAZ_ISO } : w))));
     expect(po.wlasne).toEqual(przed.wlasne.map((w) => ({ ...w, nazwa: w.nazwa === 'Zielona Wyspaa' ? 'Zielona Wyspa' : w.nazwa, kraj: w.kraj && 'Zielona Wyspa' })));
@@ -209,7 +209,7 @@ test.describe('własny kraj i jego własne regiony', () => {
     ], [['kraj', 'Polskaa'], ['region', 'lubuskie', 'Polskaa'], ['region', 'Szklany Las', 'Polskaa']]);
     await otworzWlasna(page, 'Polskaa', 'Polska');
     await expect(skutki(page)).toContainText('„Polska” już jest na liście.');
-    await expect(skutki(page)).toContainText('Wina, które dostaną nową nazwę: 2 wpisy. Zmieni się też kraj przy własnych regionach: 2.');
+    await expect(skutki(page)).toContainText('Nową nazwę dostaną wina, butelki i „Chcę spróbować”, razem zapisów: 2. Zmieni się też kraj przy własnych regionach: 2.');
     await page.click('#wl-zapisz');
     await expect(page.locator('#ekran-wlasne')).toBeVisible();
     expect(await miejsca(page)).toEqual({ A: 'Polska/Lubuskie', B: 'Polska/Szklany Las', C: 'Polska/Lubuskie' });
@@ -223,7 +223,7 @@ test.describe('własny kraj i jego własne regiony', () => {
     await otworzWlasna(page, 'Zielona Wyspaa');
     await page.click('#wl-usun');
     await expect(page.locator('#tytul-usun-wlasna')).toHaveText('Usunąć „Zielona Wyspaa” z listy?');
-    await expect(page.locator('#opis-usun-wlasna')).toHaveText('Kraj zniknie z listy, a razem z nim jego własne regiony: 1. Wina zachowają nazwy kraju i regionów (1 wpis).');
+    await expect(page.locator('#opis-usun-wlasna')).toHaveText('Kraj zniknie z listy, a razem z nim jego własne regiony: 1. Wina, butelki i „Chcę spróbować” zachowają nazwy kraju i regionów (razem zapisów: 1).');
     await page.click('#wl-usun-tak');
     await expect(wlasnaPozycja(page, 'Zielona Wyspaa')).toHaveCount(0);
     expect(await nazwyWlasnych(page)).toEqual(['region|Duoro|', 'szczep|Rieslng|', 'szczep|Zmyślak|']);
@@ -240,7 +240,7 @@ test('usunięcie: pyta, „Anuluj” zostawia, potwierdzenie zdejmuje tylko z li
   const przed = await magazyny(page);
   await otworzWlasna(page, 'Zmyślak');
   await page.click('#wl-usun');
-  await expect(page.locator('#opis-usun-wlasna')).toHaveText('Pozycja zniknie tylko z listy szczepów. Wina zachowają tę nazwę (1 wpis).');
+  await expect(page.locator('#opis-usun-wlasna')).toHaveText('Pozycja zniknie tylko z listy szczepów. Wina, butelki i „Chcę spróbować” zachowają tę nazwę (razem zapisów: 1).');
   await page.click('#wl-usun-nie');
   await expect(page.locator('#ekran-popraw')).toBeVisible();
   expect(await magazyny(page)).toEqual(przed);
@@ -264,7 +264,7 @@ test('usunięcie: pyta, „Anuluj” zostawia, potwierdzenie zdejmuje tylko z li
   await expect(page.locator('#dodaj-wlasna')).toHaveText('Dodaj „zmyslak”');
 });
 
-test('na ekranie są tylko własne pozycje, w grupach, z krajem i liczbą wpisów', async ({ page }) => {
+test('na ekranie są tylko własne pozycje, w grupach, z krajem i liczbą zapisów', async ({ page }) => {
   await wstawStareDane(page, 'baza-v2.1.json');
   await otworz(page);
   await page.click('#ustawienia');
@@ -272,7 +272,7 @@ test('na ekranie są tylko własne pozycje, w grupach, z krajem i liczbą wpisó
   await page.click('#do-wlasnych');
   await expect(page.locator('.wlasne-grupa h2')).toHaveText(['Kraje', 'Regiony', 'Szczepy']);
   await expect(page.locator('.wlasna:visible b')).toHaveText(['Zielona Wyspaa', 'Dolina Bursztynwa', 'Duoro', 'Rieslng', 'Zmyślak']);
-  await expect(page.locator('.wlasna:visible small')).toHaveText(['1 wpis', 'Zielona Wyspaa · 1 wpis', 'Bez kraju · 1 wpis', '1 wpis', '1 wpis']);
+  await expect(page.locator('.wlasna:visible small')).toHaveText(['1 zapis', 'Zielona Wyspaa · 1 zapis', 'Bez kraju · 1 zapis', '1 zapis', '1 zapis']);
 });
 
 test('gotowej pozycji nie da się poprawić ani usunąć, także z pominięciem ekranu', async ({ page }) => {
@@ -291,7 +291,7 @@ test('bez własnych pozycji: 0 w Ustawieniach i tekst zamiast grup, także po us
   await wstaw(page, [], [['szczep', 'Srebrnik']]);
   await usunWlasna(page, 'Srebrnik');
   for (let i = 0; i < 2; i++) {
-    await expect(page.locator('#wlasne-pusto')).toHaveText(/Nie masz własnych pozycji\.\s*Dodasz je w formularzu wina, przy wyborze kraju, regionu lub szczepu\./);
+    await expect(page.locator('#wlasne-pusto')).toHaveText(/Nie masz własnych pozycji\.\s*Dodasz je w formularzu, przy wyborze kraju, regionu lub szczepu\./);
     await expect(page.locator('#wlasne-podpowiedz')).toBeHidden();
     await expect(page.locator('.wlasne-grupa')).toHaveCount(0);
     await page.click('#do-ustawien');

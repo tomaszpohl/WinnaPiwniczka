@@ -12,13 +12,17 @@ let przewiniecieDomu = 0;
 let przewiniecieSzczegolow = 0;
 let zegarSzkicuButelki = 0;
 
-const POLA_BUTELKI = ['nazwa', 'sztuk', 'rocznik', 'cena', 'miejsce', 'notatka'];
-const POLA_ROSNACE = ['but-nazwa', 'but-rocznik', 'but-cena', 'but-miejsce', 'but-notatka'];
+const POLA_BUTELKI = ['nazwa', 'sztuk', 'rocznik', 'cena', 'miejsce', 'notatka', 'producent', 'profil'];  // do pisania; reszta to POLA_WYBORU
+const POLA_ROSNACE = ['but-nazwa', 'but-rocznik', 'but-cena', 'but-miejsce', 'but-notatka', 'but-profil'];
 const PRZYCISKI_BUTELKI = ['but-zapisz', 'but-anuluj', 'but-usun'];
 
 const sumaSztuk = (lista) => lista.reduce((suma, b) => suma + b.sztuk, 0);
-// Liczba całkowita od 1, inaczej null.
-const naSztuki = (tekst) => (/^\d+$/.test(tekst.trim()) && Number.isSafeInteger(Number(tekst)) && Number(tekst) >= 1 ? Number(tekst) : null);
+// Liczba całkowita od 1, inaczej null. Puste pole znaczy 1.
+function naSztuki(tekst) {
+  const t = tekst.trim();
+  if (!t) return 1;
+  return /^\d+$/.test(t) && Number.isSafeInteger(Number(t)) && Number(t) >= 1 ? Number(t) : null;
+}
 
 /* ---------- lista (G1, G2, G8) ---------- */
 
@@ -77,7 +81,8 @@ async function otwieramButelke(butelka) {
     const wpisZrodlowy = butelka.wpisId ? await Baza.wino(butelka.wpisId) : null;
     // Wpis mógł się zmienić. Pod inną nazwą to może być inne wino, więc jego danych nie bierzemy.
     const zrodlo = wpisZrodlowy && taSamaNazwa(wpisZrodlowy.nazwa, butelka.nazwa) ? wpisZrodlowy : null;
-    const skad = !butelka.wpisId ? '' : zrodlo ? 'jest' : wpisZrodlowy ? 'inne' : 'brak';
+    // Od v2.4 butelka ma swoje dane, więc z wpisu może przyjść najwyżej zdjęcie (58.1).
+    const skad = !butelka.wpisId || maNowePola(butelka) ? '' : zrodlo ? 'jest' : wpisZrodlowy ? 'inne' : 'brak';
     const zdjecieButelki = butelka.zdjecieId ? await Baza.zdjecie(butelka.zdjecieId) : null;
     const zdjecieWpisu = !butelka.miniatura && zrodlo && zrodlo.zdjecieId ? await Baza.zdjecie(zrodlo.zdjecieId) : null;
     if (ekran !== 'lista') return;
@@ -100,10 +105,11 @@ async function otwieramButelke(butelka) {
 // Zdanie nad formularzem wpisu. Butelkę bierzemy z listy, bo po przywróceniu szkicu mogła się zmienić.
 function opisOtwierania({ butelkaId, butelkaSkad }) {
   const butelka = butelki.find((b) => b.id === butelkaId);
+  const co = butelka && butelka.miniatura ? 'Dane i zdjęcie przeniesione' : 'Dane przeniesione';
   const zdania = [
     !butelka ? 'Tej butelki nie ma już w zakładce „W domu”, więc liczba sztuk się nie zmieni.'
-      : butelka.sztuk > 1 ? `Dane przeniesione z butelki. Po zapisaniu zostanie w domu: ${butelka.sztuk - 1} szt. Po „Anuluj” nic się nie zmieni.`
-        : 'Dane przeniesione z butelki. To ostatnia sztuka, więc po zapisaniu zniknie z „W domu”. Po „Anuluj” zostanie.',
+      : butelka.sztuk > 1 ? `${co} z butelki. Po zapisaniu zostanie w domu: ${butelka.sztuk - 1} szt. Po „Anuluj” nic się nie zmieni.`
+        : co + ' z butelki. To ostatnia sztuka, więc po zapisaniu zniknie z „W domu”. Po „Anuluj” zostanie.',
     {
       jest: 'Resztę danych wina uzupełnił wcześniejszy wpis.',
       inne: 'Wpis, z którego pochodzi butelka, ma teraz inną nazwę, więc jego danych nie przeniesiono.',
@@ -115,14 +121,14 @@ function opisOtwierania({ butelkaId, butelkaSkad }) {
 
 /* ---------- formularz: dodawanie (G3, G4) i edycja (G6) ---------- */
 
-const wartosciButelki = () => Object.fromEntries(POLA_BUTELKI.map((p) => [p, $('but-' + p).value]));
+const wartosciButelki = () => czytajPola(FORMULARZE.dom, POLA_BUTELKI);
 
-// Czy jest co odrzucić: liczy się to, co różni się od stanu po otwarciu.
+// Czy jest co odrzucić: liczy się to, co różni się od stanu po otwarciu, także gdy na ekranie jest lista tego formularza.
 function butelkaZmieniona() {
-  if (ekran !== 'butelka') return false;
+  if (!nowaButelka) return false;
   const { poczatek, noweZdjecie, usunieteZdjecie, czytaZdjecie } = nowaButelka;
-  const teraz = wartosciButelki();
-  return noweZdjecie || usunieteZdjecie || czytaZdjecie || POLA_BUTELKI.some((p) => teraz[p].trim() !== poczatek[p].trim());
+  const zeSztukami = (w) => ({ ...w, sztuk: String(naSztuki(w.sztuk) ?? w.sztuk) });  // puste pole to 1
+  return noweZdjecie || usunieteZdjecie || czytaZdjecie || rozniaSie(zeSztukami(wartosciButelki()), zeSztukami(poczatek));
 }
 
 function czyscBledyButelki() {
@@ -134,18 +140,20 @@ function czyscBledyButelki() {
   }
 }
 
-// dane: { oryginal, obecneZdjecie } przy edycji, { pola, zdjecie, miniatura, chceId, wpisId } przy dodawaniu.
+// dane: { oryginal, obecneZdjecie, pola, zWpisu } przy edycji (zWpisu: butelka sprzed v2.4 pokazuje dane z wpisu, 61.17), { pola, zdjecie, miniatura, chceId, wpisId } przy dodawaniu.
 // szkic: formularz przywrócony po zamknięciu aplikacji. zeSzczegolow: po „Anuluj” wracamy do Szczegółów wina.
-function otworzButelke({ oryginal = null, obecneZdjecie = null, pola = {}, zdjecie = null, miniatura = null, chceId = null, wpisId = null, zeSzczegolow = false, szkic = null } = {}) {
+function otworzButelke({ oryginal = null, obecneZdjecie = null, pola = {}, zdjecie = null, miniatura = null, chceId = null, wpisId = null, zeSzczegolow = false, zWpisu = false, szkic = null } = {}) {
   if (otwiera || ekran !== (zeSzczegolow ? 'szczegoly' : 'lista')) return;
   przewiniecieDomu = $('widok-dom').scrollTop;
   przewiniecieChce = $('widok-chce').scrollTop;
   if (zeSzczegolow) przewiniecieSzczegolow = $('s-tresc').scrollTop;
-  const naTekst = (z) => Object.fromEntries(POLA_BUTELKI.map((p) => [p, String(z[p] ?? (p === 'sztuk' ? 1 : ''))]));
+  const dane = { ...oryginal, ...pola };
+  // Szkic sprzed v2.4 nie zna nowych pól, więc bierze je z „pola”.
+  const zapisane = { ...Object.fromEntries(POLA_BUTELKI.map((p) => [p, String(dane[p] ?? (p === 'sztuk' ? 1 : ''))])), ...wezPola(dane) };
   const obrazy = (szkic && szkic.obrazy) || {};
   nowaButelka = {
-    id: oryginal ? oryginal.id : szkic ? szkic.id : Baza.nowyNumerButelki(), oryginal, obecneZdjecie, chceId, wpisId, zeSzczegolow,
-    poczatek: szkic ? szkic.poczatek : naTekst(oryginal || pola),
+    id: oryginal ? oryginal.id : szkic ? szkic.id : Baza.nowyNumerButelki(), oryginal, obecneZdjecie, chceId, wpisId, zeSzczegolow, zWpisu,
+    poczatek: { ...zapisane, ...(szkic && szkic.poczatek) }, sprawdzRocznik: Boolean(szkic && szkic.sprawdzRocznik),
     // noweZdjecie: wybrane w tym formularzu. Zdjęcie z „Kupiłem” i „Mam w domu” jest już w „zdjecie”, ale to nie zmiana.
     noweZdjecie: Boolean(szkic && szkic.noweZdjecie),
     // byloZdjecie: było już po otwarciu formularza. usunieteZdjecie: to zdjęcie ma zniknąć po „Zapisz”.
@@ -155,29 +163,44 @@ function otworzButelke({ oryginal = null, obecneZdjecie = null, pola = {}, zdjec
     numerZdjecia: 0, czytaZdjecie: false,
     szkicJest: Boolean(szkic), szkicZawsze: Boolean(szkic), szkicZdjecie: obrazy.miniatura || null,
   };
-  const wpisane = szkic ? szkic.pola : nowaButelka.poczatek;
-  for (const p of POLA_BUTELKI) $('but-' + p).value = wpisane[p];
+  wpiszPola(FORMULARZE.dom, POLA_BUTELKI, { ...nowaButelka.poczatek, ...(szkic && szkic.pola) });
+  pokazWybory(FORMULARZE.dom);
   $('tytul-butelki').textContent = oryginal ? 'Edycja butelki' : 'Butelka w domu';
   $('but-usun').hidden = !oryginal;
-  $('but-informacja').hidden = !szkic;
-  $('but-informacja').textContent = oryginal ? 'Przywrócono niezapisane zmiany.' : 'Przywrócono niezapisaną butelkę.';
-  $('but-zniknie').hidden = !pozycjeChce.some((p) => p.id === chceId);
+  pokazInformacjeButelki(Boolean(szkic));
   $('but-blad-foto').hidden = true;
   pokazZdjecieButelki();
   czyscBledyButelki();
   for (const p of PRZYCISKI_BUTELKI) $(p).disabled = false;
   pokaz('butelka');
-  $('but-form').scrollTop = 0;
+  // Przy edycji pola są od razu widoczne, a po „Kupiłem” i „Mam w domu” tylko wtedy, gdy coś się do nich przeniosło (61.11).
+  rozwin(szkic && typeof szkic.rozwiniete === 'boolean' ? szkic.rozwiniete : Boolean(oryginal) || saWypelnione(nowaButelka.poczatek), FORMULARZE.dom);
   dopasujPolaButelki();
+  $('but-form').scrollTop = 0;
   history.pushState({ e: 'butelka' }, '');
 }
 
-// Gdy brakuje dużego zdjęcia, pokazujemy miniaturę.
-function pokazZdjecieButelki() {
-  const { zdjecie, miniatura, obecneZdjecie, oryginal, usunieteZdjecie } = nowaButelka;
-  const zapisane = usunieteZdjecie ? null : obecneZdjecie || (oryginal && oryginal.miniatura);
-  pokazPodglad('but-', zdjecie || miniatura || zapisane || null, Boolean(oryginal && usunieteZdjecie));
+// Skąd są dane w formularzu (G4, G14 i 61.17).
+function pokazInformacjeButelki(zeSzkicu) {
+  const { oryginal, chceId, zeSzczegolow, zWpisu, byloZdjecie } = nowaButelka;
+  const co = byloZdjecie ? 'Dane i zdjęcie przeniesione' : 'Dane przeniesione';
+  const teksty = [
+    zeSzkicu && (oryginal ? 'Przywrócono niezapisane zmiany.' : 'Przywrócono niezapisaną butelkę.'),
+    pozycjeChce.some((p) => p.id === chceId) && co + ' z listy. Po zapisaniu wino zniknie z „Chcę spróbować”. Po „Anuluj” zostanie na liście.',
+    zeSzczegolow && co + ' z wcześniejszego wpisu. Tamten wpis się nie zmieni.',
+    zWpisu && 'Producent, kraj, region, szczepy, kolor i rodzaj są z wcześniejszego wpisu. Po „Zapisz” zostaną w butelce.',
+  ].filter(Boolean);
+  $('but-informacja').textContent = teksty.join(' ');
+  $('but-informacja').hidden = !teksty.length;
 }
+
+// Gdy brakuje dużego zdjęcia, pokazujemy miniaturę.
+function obrazButelki() {
+  const { zdjecie, miniatura, obecneZdjecie, oryginal, usunieteZdjecie } = nowaButelka;
+  return zdjecie || miniatura || (usunieteZdjecie ? null : obecneZdjecie || (oryginal && oryginal.miniatura)) || null;
+}
+
+const pokazZdjecieButelki = () => pokazPodglad('but-', obrazButelki(), Boolean(nowaButelka.oryginal && nowaButelka.usunieteZdjecie));
 
 // Znika z formularza od razu, a z bazy dopiero po „Zapisz”. Zdjęcie wpisu albo pozycji, z której pochodzi, zostaje.
 function usunZdjecieButelki() {
@@ -214,26 +237,33 @@ async function przygotujButelke(skad, odczyt) {
 }
 
 const edytujButelke = (butelka) => przygotujButelke('lista', async () => ({
-  oryginal: butelka, obecneZdjecie: (butelka.zdjecieId && await Baza.zdjecie(butelka.zdjecieId)) || null,
+  oryginal: butelka, obecneZdjecie: (butelka.zdjecieId && await Baza.zdjecie(butelka.zdjecieId)) || null, ...await polaEdycji(butelka),
 }));
+
+// Butelka sprzed v2.4 pokazuje dane z wpisu, a po „Zapisz” ma już swoje (61.17).
+async function polaEdycji(butelka) {
+  const pola = daneButelki(butelka, !maNowePola(butelka) && butelka.wpisId ? await Baza.wino(butelka.wpisId) : null);
+  return { pola, zWpisu: !maNowePola(butelka) && saWypelnione(pola) };
+}
 
 // „Kupiłem” na liście „Chcę spróbować”. Butelka dostaje kopię zdjęcia, a pozycja znika dopiero przy zapisie.
 const kupilem = (pozycja) => przygotujButelke('lista', async () => {
   const zdjecie = (pozycja.zdjecieId && await Baza.zdjecie(pozycja.zdjecieId)) || null;
   const miniatura = (zdjecie && await miniaturaZeZdjecia(zdjecie, MINIATURA)) || pozycja.miniatura || null;
-  return { pola: { nazwa: pozycja.nazwa, notatka: pozycja.notatka }, zdjecie, miniatura, chceId: pozycja.id };
+  return { pola: { ...wezPola(pozycja, POLA_POZYCJI), nazwa: pozycja.nazwa, notatka: pozycja.notatka }, zdjecie, miniatura, chceId: pozycja.id };
 });
 
-// „Mam w domu” w Szczegółach. Cena, miejsce i notatka zostają puste jak w „Piję ponownie”: to nowy zakup.
+// „Mam w domu” w Szczegółach. Cena, miejsce, notatka i profil zostają puste jak w „Piję ponownie”: to nowy zakup.
+const polaZWpisu = (wino) => ({ ...wezPola(wino), profil: '', nazwa: wino.nazwa, rocznik: wino.rocznik });
 function mamWDomu() {
   if (ekran !== 'szczegoly' || usuwa || !$('potwierdz-usuniecie').hidden) return;
   const { wino, zdjecie } = ogladany;
-  otworzButelke({ pola: { nazwa: wino.nazwa, rocznik: wino.rocznik }, zdjecie, miniatura: wino.miniatura, wpisId: wino.id, zeSzczegolow: true });
+  otworzButelke({ pola: polaZWpisu(wino), zdjecie, miniatura: wino.miniatura, wpisId: wino.id, zeSzczegolow: true });
 }
 
 function zmienSztuki(o) {
   const teraz = naSztuki($('but-sztuk').value);
-  $('but-sztuk').value = teraz ? Math.max(1, teraz + o) : 1;
+  $('but-sztuk').value = teraz ? Math.max(1, teraz + o) : 1;  // z pustego pola „+” daje 2
   czyscBledyButelki();
   planujSzkicButelki();
 }
@@ -343,7 +373,8 @@ function zapiszSzkicButelki(zawsze) {
   ta.szkicJest = true;
   ta.szkicZdjecie = ta.miniatura;
   const { id, poczatek, noweZdjecie, byloZdjecie, usunieteZdjecie, chceId, wpisId, zeSzczegolow, oryginal } = ta;
-  const dane = { id, pola: wartosciButelki(), poczatek, noweZdjecie, byloZdjecie, usunieteZdjecie, chceId, wpisId, zeSzczegolow };
+  const dane = { id, pola: wartosciButelki(), poczatek, noweZdjecie, byloZdjecie, usunieteZdjecie, chceId, wpisId, zeSzczegolow,
+    rozwiniete: !$('but-szczegoly').hidden, sprawdzRocznik: ta.sprawdzRocznik };
   // Szkic edycji: po „zmieniono” poznajemy później, czy butelka nie została już zapisana.
   if (oryginal) Object.assign(dane, { edycja: true, zmieniono: oryginal.zmieniono || '' });
   Szkic.dom.zapisz(dane, obrazy).catch((blad) => { ta.szkicJest = false; console.error(blad); });
@@ -370,6 +401,8 @@ async function przywrocSzkicButelki() {
   const obecneZdjecie = zapisana && zapisana.zdjecieId ? await Baza.zdjecie(zapisana.zdjecieId) : null;
   const wpisZrodlowy = szkic.zeSzczegolow ? await Baza.wino(szkic.wpisId) : null;
   const zdjecieWpisu = wpisZrodlowy && wpisZrodlowy.zdjecieId ? await Baza.zdjecie(wpisZrodlowy.zdjecieId) : null;
+  const edycja = zapisana ? await polaEdycji(zapisana)
+    : { pola: wpisZrodlowy && taSamaNazwa(wpisZrodlowy.nazwa, szkic.poczatek.nazwa) ? polaZWpisu(wpisZrodlowy) : {} };
   if (ekran !== 'lista') return;
   if (wpisZrodlowy) {
     ogladany = { wino: wpisZrodlowy, zdjecie: zdjecieWpisu || null };
@@ -377,7 +410,8 @@ async function przywrocSzkicButelki() {
     pokaz('szczegoly');
     history.pushState({ e: 'szczegoly' }, '');
   } else ustawZakladke(pozycjeChce.some((p) => p.id === szkic.chceId) ? 'chce' : 'dom');
-  otworzButelke({ oryginal: zapisana || null, obecneZdjecie, chceId: szkic.chceId, wpisId: szkic.wpisId, zeSzczegolow: Boolean(wpisZrodlowy), szkic });
+  // „pola” liczą się tylko w szkicu sprzed v2.4, który nie zna nowych pól.
+  otworzButelke({ oryginal: zapisana || null, obecneZdjecie, ...edycja, chceId: szkic.chceId, wpisId: szkic.wpisId, zeSzczegolow: Boolean(wpisZrodlowy), szkic });
 }
 
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') zapiszSzkicButelki(); });
@@ -410,7 +444,7 @@ async function zapiszButelke(e) {
   if (oryginal && !butelkaZmieniona()) { zamknijButelke(); return; }
   const teraz = new Date().toISOString();
   const nowa = oryginal ? { ...oryginal, zmieniono: teraz } : { id, utworzono: teraz, wpisId: wpisId || null, zdjecieId: null, miniatura: null };
-  for (const p of POLA_BUTELKI) nowa[p] = $('but-' + p).value.trim();
+  Object.assign(nowa, przytnijPola(wartosciButelki()));
   nowa.sztuk = naSztuki(nowa.sztuk);
   if (miniatura) Object.assign(nowa, { miniatura, zdjecieId: zdjecie ? Baza.numerEtykiety(id) : null });
   else if (usunieteZdjecie) Object.assign(nowa, { miniatura: null, zdjecieId: null });
@@ -473,6 +507,7 @@ function pytajOZwiekszenie(dane) {
   const { stara, nowa } = dane;
   const edycja = Boolean(nowaButelka.oryginal);
   zapiszSzkicButelki();
+  pominDrugieDotkniecie();  // „Anuluj” w oknie leży w miejscu „Zapisz” (Ogólne 59)
   otworzOknoButelki('stoi');
   doZwiekszenia = dane;
   $('stoi-foto').hidden = !stara.miniatura;

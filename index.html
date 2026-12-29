@@ -10,7 +10,7 @@
   <link rel="icon" href="ikona-192.png">
   <link rel="apple-touch-icon" href="ikona-180.png">
   <meta name="apple-mobile-web-app-title" content="Winna piwniczka">
-  <link rel="stylesheet" href="style.css?v=2.3">
+  <link rel="stylesheet" href="style.css?v=2.4">
 </head>
 <body>
 
@@ -109,6 +109,41 @@
     </footer>
   </section>
 
+  <!-- „Więcej szczegółów”: jeden wzór dla trzech formularzy. Wstawia go zbudujPola() i dopisuje do numerów „chce-” albo „but-”. -->
+  <template id="wzor-szczegolow">
+    <div class="pole"><label for="producent">Producent</label><input id="producent" type="text"></div>
+    <button type="button" class="otworz" data-lista="kraj"><span><small>Kraj</small><span id="t-kraj">Wybierz</span></span><i aria-hidden="true">›</i></button>
+    <button type="button" class="otworz" data-lista="region"><span><small>Region</small><span id="t-region">Wybierz</span></span><i aria-hidden="true">›</i></button>
+    <div id="podpowiedz-region" class="podpowiedz-region" hidden>
+      <button type="button" id="przyjmij-region" class="wybor podpowiadany"></button>
+      <span class="podpis">Z Twoich wpisów tego producenta. Dotknij, żeby wpisać.</span>
+    </div>
+    <button type="button" class="otworz" data-lista="szczep"><span><small>Szczepy (można kilka)</small><span id="t-szczep">Wybierz</span></span><i aria-hidden="true">›</i></button>
+    <div class="pole" id="p-rocznik"><label for="rocznik">Rocznik</label><input id="rocznik" type="text" inputmode="numeric" placeholder="np. 2022" aria-describedby="rocznik-sprawdz"><b id="rocznik-sprawdz" class="rocznik-sprawdz" hidden>Sprawdź na butelce</b></div>
+    <fieldset id="kolor">
+      <legend>Kolor</legend>
+      <div class="pary">
+        <button type="button" class="wybor" data-wartosc="czerwone" aria-pressed="false">czerwone</button>
+        <button type="button" class="wybor" data-wartosc="białe" aria-pressed="false">białe</button>
+        <button type="button" class="wybor" data-wartosc="różowe" aria-pressed="false">różowe</button>
+        <button type="button" class="wybor" data-wartosc="inne" aria-pressed="false">inne</button>
+      </div>
+      <p id="kolor-skad" class="podpis" hidden></p>
+    </fieldset>
+    <fieldset id="rodzaj">
+      <legend>Rodzaj</legend>
+      <div class="pary">
+        <button type="button" class="wybor" data-wartosc="wytrawne" aria-pressed="false">wytrawne</button>
+        <button type="button" class="wybor" data-wartosc="półwytrawne" aria-pressed="false">półwytrawne</button>
+        <button type="button" class="wybor" data-wartosc="półsłodkie" aria-pressed="false">półsłodkie</button>
+        <button type="button" class="wybor" data-wartosc="słodkie" aria-pressed="false">słodkie</button>
+      </div>
+    </fieldset>
+    <div class="pole"><label for="profil">Profil</label><textarea id="profil" rows="2" placeholder="np. owocowe, lekkie"></textarea></div>
+    <div class="pole"><label for="cena">Cena (zł)</label><input id="cena" type="text" inputmode="decimal"></div>
+    <div class="pole"><label for="miejsce">Miejsce zakupu</label><input id="miejsce" type="text"></div>
+  </template>
+
   <section id="ekran-form" class="ekran" aria-labelledby="tytul-form" hidden>
     <header class="naglowek">
       <h1 id="tytul-form">Nowe wino</h1>
@@ -179,39 +214,7 @@
 
       <button type="button" id="wiecej-pol" class="rozwin" aria-expanded="false" aria-controls="szczegoly">Więcej szczegółów ▾</button>
 
-      <div id="szczegoly" class="szczegoly" hidden>
-        <div class="pole"><label for="producent">Producent</label><input id="producent" type="text"></div>
-        <button type="button" class="otworz" data-lista="kraj"><span><small>Kraj</small><span id="t-kraj">Wybierz</span></span><i aria-hidden="true">›</i></button>
-        <button type="button" class="otworz" data-lista="region"><span><small>Region</small><span id="t-region">Wybierz</span></span><i aria-hidden="true">›</i></button>
-        <div id="podpowiedz-region" class="podpowiedz-region" hidden>
-          <button type="button" id="przyjmij-region" class="wybor podpowiadany"></button>
-          <span class="podpis">Z Twoich wpisów tego producenta. Dotknij, żeby wpisać.</span>
-        </div>
-        <button type="button" class="otworz" data-lista="szczep"><span><small>Szczepy (można kilka)</small><span id="t-szczep">Wybierz</span></span><i aria-hidden="true">›</i></button>
-        <div class="pole" id="p-rocznik"><label for="rocznik">Rocznik</label><input id="rocznik" type="text" inputmode="numeric" placeholder="np. 2022" aria-describedby="rocznik-sprawdz"><b id="rocznik-sprawdz" class="rocznik-sprawdz" hidden>Sprawdź na butelce</b></div>
-        <fieldset id="kolor">
-          <legend>Kolor</legend>
-          <div class="pary">
-            <button type="button" class="wybor" data-wartosc="czerwone" aria-pressed="false">czerwone</button>
-            <button type="button" class="wybor" data-wartosc="białe" aria-pressed="false">białe</button>
-            <button type="button" class="wybor" data-wartosc="różowe" aria-pressed="false">różowe</button>
-            <button type="button" class="wybor" data-wartosc="inne" aria-pressed="false">inne</button>
-          </div>
-          <p id="kolor-skad" class="podpis" hidden></p>
-        </fieldset>
-        <fieldset id="rodzaj">
-          <legend>Rodzaj</legend>
-          <div class="pary">
-            <button type="button" class="wybor" data-wartosc="wytrawne" aria-pressed="false">wytrawne</button>
-            <button type="button" class="wybor" data-wartosc="półwytrawne" aria-pressed="false">półwytrawne</button>
-            <button type="button" class="wybor" data-wartosc="półsłodkie" aria-pressed="false">półsłodkie</button>
-            <button type="button" class="wybor" data-wartosc="słodkie" aria-pressed="false">słodkie</button>
-          </div>
-        </fieldset>
-        <div class="pole"><label for="profil">Profil</label><textarea id="profil" rows="2" placeholder="np. owocowe, lekkie"></textarea></div>
-        <div class="pole"><label for="cena">Cena (zł)</label><input id="cena" type="text" inputmode="decimal"></div>
-        <div class="pole"><label for="miejsce">Miejsce zakupu</label><input id="miejsce" type="text"></div>
-      </div>
+      <div id="szczegoly" class="szczegoly" hidden></div>
     </form>
     <footer class="stopka">
       <button type="submit" id="zapisz" form="form" class="glowny">Zapisz</button>
@@ -223,7 +226,7 @@
       <h1 id="tytul-chce">Chcę spróbować</h1>
       <button type="button" id="chce-anuluj" class="tekstowy">Anuluj</button>
     </header>
-    <form id="chce-form" class="tresc na-dole" novalidate autocomplete="off">
+    <form id="chce-form" class="tresc" novalidate autocomplete="off">
       <p id="chce-alert" class="alert" role="alert" hidden></p>
       <p id="chce-informacja" class="informacja" hidden></p>
       <div class="gora chce-gora">
@@ -241,7 +244,7 @@
         <div class="kolumna">
           <div class="pole" id="chce-p-nazwa">
             <label for="chce-nazwa">Nazwa *</label>
-            <textarea id="chce-nazwa" rows="1" enterkeyhint="done" aria-describedby="chce-b-nazwa"></textarea>
+            <textarea id="chce-nazwa" rows="1" placeholder="np. Wzgórze Lisa" enterkeyhint="done" aria-describedby="chce-b-nazwa"></textarea>
           </div>
           <p id="chce-b-nazwa" class="blad" hidden>Wpisz nazwę wina.</p>
           <button type="button" id="chce-usun-zdjecie" class="usun-zdjecie" hidden>Usuń zdjęcie</button>
@@ -258,13 +261,19 @@
         </div>
       </div>
       <p id="chce-foto-zniknie" class="informacja" role="status" hidden>Zdjęcie zniknie na stałe dopiero po „Zapisz”.</p>
+      <div id="chce-z-opisu" class="dwa" hidden>
+        <button type="button" id="chce-lens" class="pastylka zlota">Szukaj po zdjęciu</button>
+        <button type="button" id="chce-wklej-opis" class="pastylka obrys">Wklej opis</button>
+      </div>
       <div class="pole">
         <label for="chce-notatka">Notatka</label>
-        <textarea id="chce-notatka" rows="3"></textarea>
+        <textarea id="chce-notatka" rows="3" placeholder="Co zapamiętać?"></textarea>
       </div>
+      <button type="button" id="chce-wiecej-pol" class="rozwin" aria-expanded="false" aria-controls="chce-szczegoly">Więcej szczegółów ▾</button>
+      <div id="chce-szczegoly" class="szczegoly" hidden></div>
       <button type="button" id="chce-usun" class="usun" hidden>Usuń z listy</button>
     </form>
-    <footer id="chce-stopka" class="stopka">
+    <footer class="stopka">
       <button type="submit" id="chce-zapisz" form="chce-form" class="glowny">Zapisz</button>
     </footer>
   </section>
@@ -274,7 +283,7 @@
       <h1 id="tytul-butelki">Butelka w domu</h1>
       <button type="button" id="but-anuluj" class="tekstowy">Anuluj</button>
     </header>
-    <form id="but-form" class="tresc na-dole" novalidate autocomplete="off">
+    <form id="but-form" class="tresc" novalidate autocomplete="off">
       <p id="but-alert" class="alert" role="alert" hidden></p>
       <p id="but-informacja" class="informacja" hidden></p>
       <div class="gora but-gora">
@@ -292,15 +301,19 @@
         <div class="kolumna">
           <div class="pole" id="but-p-nazwa">
             <label for="but-nazwa">Nazwa *</label>
-            <textarea id="but-nazwa" rows="1" class="jedna-linia" enterkeyhint="done" aria-describedby="but-b-nazwa"></textarea>
+            <textarea id="but-nazwa" rows="1" placeholder="np. Wzgórze Lisa" class="jedna-linia" enterkeyhint="done" aria-describedby="but-b-nazwa"></textarea>
           </div>
           <p id="but-b-nazwa" class="blad" hidden>Wpisz nazwę wina.</p>
           <button type="button" id="but-usun-zdjecie" class="usun-zdjecie" hidden>Usuń zdjęcie</button>
         </div>
       </div>
       <p id="but-foto-zniknie" class="informacja" role="status" hidden>Zdjęcie zniknie na stałe dopiero po „Zapisz”.</p>
+      <div id="but-z-opisu" class="dwa" hidden>
+        <button type="button" id="but-lens" class="pastylka zlota">Szukaj po zdjęciu</button>
+        <button type="button" id="but-wklej-opis" class="pastylka obrys">Wklej opis</button>
+      </div>
       <div class="pole but-sztuki" id="but-p-sztuk">
-        <label for="but-sztuk">Liczba sztuk *</label>
+        <label for="but-sztuk">Liczba sztuk</label>
         <div>
           <button type="button" id="but-mniej" aria-label="Mniej sztuk">−</button>
           <input id="but-sztuk" type="text" inputmode="numeric" maxlength="3" aria-describedby="but-b-sztuk">
@@ -309,15 +322,16 @@
       </div>
       <p id="but-b-sztuk" class="blad" hidden>Wpisz liczbę całkowitą od 1.</p>
       <div class="pary">
-        <div class="pole"><label for="but-rocznik">Rocznik</label><textarea id="but-rocznik" rows="1" class="jedna-linia" enterkeyhint="done" inputmode="numeric"></textarea></div>
-        <div class="pole"><label for="but-cena">Cena</label><textarea id="but-cena" rows="1" class="jedna-linia" enterkeyhint="done" inputmode="decimal"></textarea></div>
+        <div class="pole" id="but-p-rocznik"><label for="but-rocznik">Rocznik</label><textarea id="but-rocznik" rows="1" class="jedna-linia" enterkeyhint="done" inputmode="numeric" placeholder="np. 2022" aria-describedby="but-rocznik-sprawdz"></textarea><b id="but-rocznik-sprawdz" class="rocznik-sprawdz" hidden>Sprawdź na butelce</b></div>
+        <div class="pole"><label for="but-cena">Cena (zł)</label><textarea id="but-cena" rows="1" class="jedna-linia" enterkeyhint="done" inputmode="decimal"></textarea></div>
       </div>
       <div class="pole"><label for="but-miejsce">Miejsce zakupu</label><textarea id="but-miejsce" rows="1" class="jedna-linia" enterkeyhint="done"></textarea></div>
-      <div class="pole"><label for="but-notatka">Notatka</label><textarea id="but-notatka" rows="2"></textarea></div>
-      <p id="but-zniknie" class="informacja" hidden>Po zapisaniu pozycja zniknie z listy „Chcę spróbować”.</p>
+      <div class="pole"><label for="but-notatka">Notatka</label><textarea id="but-notatka" rows="2" placeholder="Co zapamiętać?"></textarea></div>
+      <button type="button" id="but-wiecej-pol" class="rozwin" aria-expanded="false" aria-controls="but-szczegoly">Więcej szczegółów ▾</button>
+      <div id="but-szczegoly" class="szczegoly" hidden></div>
       <button type="button" id="but-usun" class="usun" hidden>Usuń butelkę</button>
     </form>
-    <footer class="stopka z-linia">
+    <footer class="stopka">
       <button type="submit" id="but-zapisz" form="but-form" class="glowny">Zapisz</button>
     </footer>
   </section>
@@ -367,10 +381,10 @@
     <div id="wlasne-tresc" class="tresc">
       <div id="wlasne-pusto" class="pusto" hidden>
         <p>Nie masz własnych pozycji.</p>
-        <p>Dodasz je w formularzu wina, przy wyborze kraju, regionu lub szczepu.</p>
+        <p>Dodasz je w formularzu, przy wyborze kraju, regionu lub szczepu.</p>
       </div>
       <div id="wlasne-grupy"></div>
-      <p id="wlasne-podpowiedz" class="informacja">Dotknij pozycji, żeby poprawić nazwę albo usunąć ją z listy.</p>
+      <p id="wlasne-podpowiedz" class="informacja">Dotknij pozycji, żeby poprawić nazwę albo usunąć ją z listy. Zapisy to razem wina, butelki i „Chcę spróbować”.</p>
     </div>
   </section>
 
@@ -531,7 +545,7 @@
         <div><b id="stoi-nazwa"></b><span id="stoi-rocznik"></span></div>
       </div>
       <p id="stoi-ile"></p>
-      <p class="stoi-uwaga">Zapisana cena, miejsce zakupu i notatka się nie zmienią. Nowe dane uzupełnią tylko puste pola.</p>
+      <p class="stoi-uwaga">Zapisane dane się nie zmienią. Nowe uzupełnią tylko puste pola.</p>
       <p id="stoi-edycja" class="stoi-uwaga" hidden>Edytowana butelka połączy się z tą i zniknie z listy.</p>
       <p id="stoi-blad" class="blad" role="alert" hidden></p>
       <button type="button" id="stoi-zwieksz" class="glowny"></button>
@@ -568,15 +582,16 @@
     </div>
   </div>
 
-  <script src="listy.js?v=2.3"></script>
-  <script src="baza.js?v=2.3"></script>
-  <script src="kopia.js?v=2.3"></script>
-  <script src="chce.js?v=2.3"></script>
-  <script src="dom.js?v=2.3"></script>
-  <script src="wlasne.js?v=2.3"></script>
-  <script src="szkic.js?v=2.3"></script>
-  <script src="opis.js?v=2.3"></script>
-  <script src="zdjecie.js?v=2.3"></script>
-  <script src="aplikacja.js?v=2.3"></script>
+  <script src="listy.js?v=2.4"></script>
+  <script src="baza.js?v=2.4"></script>
+  <script src="pola.js?v=2.4"></script>
+  <script src="kopia.js?v=2.4"></script>
+  <script src="chce.js?v=2.4"></script>
+  <script src="dom.js?v=2.4"></script>
+  <script src="wlasne.js?v=2.4"></script>
+  <script src="szkic.js?v=2.4"></script>
+  <script src="opis.js?v=2.4"></script>
+  <script src="zdjecie.js?v=2.4"></script>
+  <script src="aplikacja.js?v=2.4"></script>
 </body>
 </html>

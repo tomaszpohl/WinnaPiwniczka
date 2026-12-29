@@ -5,9 +5,9 @@
 const Kopia = (() => {
   const APLIKACJA = 'winna-piwniczka';
   // 1: bez listy „Chcę spróbować” (czyta go też wersja 1.3). 2: z listą. 3: na liście są zdjęcia.
-  // 4: są butelki „W domu”.
-  // Zapisujemy najniższy, który wystarcza. Wersja 1.8 odrzuca format 3, a 2.0 format 4, zamiast po cichu zgubić dane.
-  const FORMATY = [1, 2, 3, 4];
+  // 4: są butelki „W domu”. 5: choć jedna pozycja albo butelka ma pola dodane w v2.4 (61.14).
+  // Zapisujemy najniższy, który wystarcza. Wersja 1.8 odrzuca format 3, 2.0 format 4, a 2.3 format 5, zamiast po cichu zgubić dane.
+  const FORMATY = [1, 2, 3, 4, 5];
 
   function doBase64(bufor) {
     const b = new Uint8Array(bufor);
@@ -28,7 +28,8 @@ const Kopia = (() => {
     const linie = [];
     const linia = (rekord, dane) => linie.push(JSON.stringify({ rekord, dane }) + '\n');
 
-    linia('naglowek', { aplikacja: APLIKACJA, format: butelki.length ? 4 : chce.some((p) => p.zdjecieId) ? 3 : chce.length ? 2 : 1, utworzono: new Date().toISOString() });
+    const format = [...chce, ...butelki].some(maNowePola) ? 5 : butelki.length ? 4 : chce.some((p) => p.zdjecieId) ? 3 : chce.length ? 2 : 1;
+    linia('naglowek', { aplikacja: APLIKACJA, format, utworzono: new Date().toISOString() });
     wlasne.forEach((w) => linia('wlasna', w));
     wina.forEach((w) => linia('wino', {
       ...w,
@@ -84,10 +85,19 @@ const Kopia = (() => {
     return wino;
   }
 
+  // Pola z v2.4 mogą być w każdym formacie, bo v2.3 po powrocie zapisuje je w kopii w formacie 3 albo 4.
+  // Ich brak zostaje brakiem: to zapis sprzed v2.4.
+  function nowePola(zapis, pola) {
+    if (!maNowePola(zapis)) return {};
+    const wynik = Object.fromEntries(pola.map((p) => [p, napis(zapis[p])]));
+    wynik.szczepy = Array.isArray(zapis.szczepy) ? zapis.szczepy.filter((s) => typeof s === 'string') : [];
+    return wynik;
+  }
+
   function sprawdzButelke(b) {
     wymagaj(b && Baza.jestNumeremButelki(b.id) && napis(b.nazwa).trim() && typeof b.utworzono === 'string');
     wymagaj(Number.isSafeInteger(b.sztuk) && b.sztuk >= 1);
-    const butelka = { ...b };
+    const butelka = { ...b, ...nowePola(b, POLA_DANYCH) };
     for (const p of ['rocznik', 'cena', 'miejsce', 'notatka']) butelka[p] = napis(b[p]);
     if (b.zdjecieId) wymagaj(b.zdjecieId === Baza.numerEtykiety(b.id));
     // Wersja 2.0 po powrocie zapisuje w kopii duże zdjęcie, ale gubi miniaturę. Odtwarzamy ją niżej.
@@ -135,7 +145,7 @@ const Kopia = (() => {
         } else if (rekord === 'chce') {
           ile.chce++;
           wymagaj(typeof dane.id === 'string' && dane.id && napis(dane.nazwa).trim() && typeof dane.utworzono === 'string');
-          const pozycja = { id: dane.id, nazwa: dane.nazwa, notatka: napis(dane.notatka), utworzono: dane.utworzono };
+          const pozycja = { id: dane.id, nazwa: dane.nazwa, notatka: napis(dane.notatka), utworzono: dane.utworzono, ...nowePola(dane, POLA_POZYCJI) };
           if (typeof dane.zmieniono === 'string') pozycja.zmieniono = dane.zmieniono;  // od v2.0, tylko po edycji
           if (dane.zdjecieId) {
             wymagaj(dane.zdjecieId === dane.id);
@@ -203,10 +213,23 @@ const Kopia = (() => {
   // Pozycja „Chcę spróbować” albo butelka. Daty nie są różnicą, więc starsze pozycje bez daty zmiany są takie same.
   const POLA_CHCE = ['nazwa', 'notatka'];
   const POLA_BUTELKI = ['nazwa', 'sztuk', 'rocznik', 'cena', 'miejsce', 'notatka'];
+  const wartoscPola = (zapis, p) => porownywalne(p === 'szczepy' ? zapis[p] || [] : zapis[p]);
   function roznicePol(pola, stara, nowa) {
-    const inne = pola.filter((p) => porownywalne(stara.wino[p]) !== porownywalne(nowa.wino[p]));
+    const inne = pola.filter((p) => wartoscPola(stara.wino, p) !== wartoscPola(nowa.wino, p));
     if (!teSameBajty(stara.zdjecie, nowa.zdjecie)) inne.push('zdjecie');
     return inne;
+  }
+
+  // Porównanie pozycji albo butelki. Kopia sprzed v2.4 nie zna nowych pól, więc ich brak nie jest różnicą,
+  // a po „Zastąp” zostają z telefonu (61.21). „zostaja”: ekran ma o tym powiedzieć.
+  function porownajZapis(stary, nowy, pola, dodane, skad) {
+    const zna = maNowePola(nowy.wino);
+    const zachowaj = !zna && maNowePola(stary.wino);
+    return {
+      stary, skad, pola: roznicePol(zna ? [...pola, ...dodane] : pola, stary, nowy),
+      nowy: zachowaj ? { ...nowy, wino: { ...nowy.wino, ...wezPola(stary.wino, dodane) } } : nowy,
+      zostaja: zachowaj && dodane.some((p) => stary.wino[p].length > 0),
+    };
   }
 
   // Dzieli zawartość kopii na: nowe, identyczne i różniące się.
@@ -229,22 +252,24 @@ const Kopia = (() => {
       const obecna = naLiscie.get(pozycja.id);
       if (!obecna) { wynik.chce.push({ pozycja, zdjecie }); continue; }
       const stary = { wino: obecna, zdjecie: (obecna.zdjecieId && obecneZdjecia.get(obecna.zdjecieId)) || null };
-      const nowy = { wino: pozycja, zdjecie };
-      const pola = roznicePol(POLA_CHCE, stary, nowy);
+      const powtorka = porownajZapis(stary, { wino: pozycja, zdjecie }, POLA_CHCE, POLA_POZYCJI, 'chce');
+      const { pola } = powtorka;
       // Jedyna różnica to zdjęcie, którego nie ma w telefonie: dodajemy je bez pytania (48.11).
       if (pola.length === 1 && pola[0] === 'zdjecie' && !stary.zdjecie) {
         wynik.zdjeciaChce.push({ pozycja: { ...obecna, zdjecieId: pozycja.zdjecieId, miniatura: pozycja.miniatura }, zdjecie });
-      } else if (pola.length) wynik.rozne.push({ stary, nowy, pola, skad: 'chce' });
+      } else if (pola.length) wynik.rozne.push(powtorka);
     }
 
     const wDomu = new Map(butelki.map((b) => [b.id, b]));
     for (const { butelka, zdjecie } of kopia.butelki) {
       const obecna = wDomu.get(butelka.id);
       if (!obecna) { wynik.butelki.push({ butelka, zdjecie }); continue; }
-      const stary = { wino: obecna, zdjecie: (obecna.zdjecieId && obecneZdjecia.get(obecna.zdjecieId)) || null };
-      const nowy = { wino: butelka, zdjecie };
-      const pola = roznicePol(POLA_BUTELKI, stary, nowy);
-      if (pola.length) wynik.rozne.push({ stary, nowy, pola, skad: 'dom' });
+      // Butelka sprzed v2.4 bierze te dane z wpisu, więc z nimi ją porównujemy i pokazujemy.
+      const wpisButelki = obecna.wpisId ? (obecne.get(obecna.wpisId) || {}).wino : null;
+      const wino = maNowePola(butelka) ? { ...obecna, ...daneButelki(obecna, wpisButelki) } : obecna;
+      const stary = { wino, zdjecie: (obecna.zdjecieId && obecneZdjecia.get(obecna.zdjecieId)) || null };
+      const powtorka = porownajZapis(stary, { wino: butelka, zdjecie }, POLA_BUTELKI, POLA_DANYCH, 'dom');
+      if (powtorka.pola.length) wynik.rozne.push(powtorka);
     }
 
     // Własna pozycja o tej samej nazwie nie pojawia się na liście drugi raz.
@@ -421,7 +446,7 @@ function opisWartosci(pole, strona, skad) {
 }
 
 // Pokazuje jedną powtórkę. Zwraca 'pomin', 'zastap' albo null (przerwano).
-function zapytaj({ stary, nowy, pola, skad }, numer, razem) {
+function zapytaj({ stary, nowy, pola, skad, zostaja }, numer, razem) {
   adresyPowtorki.forEach((a) => URL.revokeObjectURL(a));
   adresyPowtorki = [];
   $('licznik').textContent = `Powtórka ${numer} z ${razem}` + (skad ? ' · ' + ZAKLADKI_POWTOREK[skad] : '');
@@ -440,6 +465,7 @@ function zapytaj({ stary, nowy, pola, skad }, numer, razem) {
     }
     return karta;
   });
+  if (zostaja) zdanie.append(element('p', 'informacja', 'Ta kopia nie ma nowszych pól, np. producenta i kraju. Zostaną z telefonu.'));
   $('roznice').replaceChildren(zdanie, ...karty);
   $('roznice').scrollTop = 0;
 

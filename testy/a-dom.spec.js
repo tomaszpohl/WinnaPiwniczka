@@ -3,7 +3,7 @@
 const {
   test, expect, otworz, otworzPonownie, stanBazy, wina, wino, etykieta, widacObraz, rozwin, ustawOcene, wypelnij, dodajWino, dodajDoSprobowania, edytujPozycje,
   dodajZdjecieChce, dodajZdjecieButelki, wypelnijButelke, dodajButelke, kartaButelki, edytujButelke, otwieram, butelki, butelkiZ, butelka,
-  bezOsieroconychZdjec, zdjecieO, otworzWpis, naLiscie, zapiszKopie, wczytajKopie, poNumerze,
+  bezOsieroconychZdjec, zdjecieO, jakPrzedV24, otworzWpis, naLiscie, zapiszKopie, wczytajKopie, poNumerze,
 } = require('./pomoc');
 
 const chce = async (strona) => (await stanBazy(strona)).magazyny.chce;
@@ -59,14 +59,14 @@ test.describe('dodawanie', () => {
     await expect(page.locator('#dom-ile')).toHaveText('12');
   });
 
-  test('nazwa jest wymagana, a liczba sztuk to liczba całkowita od 1', async ({ page }) => {
+  test('nazwa jest wymagana, a liczba sztuk to liczba całkowita od 1; puste pole znaczy 1', async ({ page }) => {
     await page.click('#z-dom');
     await page.click('#dom-dodaj');
     await page.click('#but-zapisz');
     await expect(page.locator('#but-b-nazwa')).toBeVisible();
     await expect(page.locator('#but-b-sztuk')).toBeHidden();
     await page.fill('#but-nazwa', 'Modra Łódka');
-    for (const zla of ['0', '', '1,5', '-2', '2.0', 'dwa', '1e2']) {
+    for (const zla of ['0', '1,5', '-2', '2.0', 'dwa', '1e2']) {
       await page.fill('#but-sztuk', zla);
       await page.click('#but-zapisz');
       await expect(page.locator('#but-b-sztuk'), zla).toBeVisible();
@@ -74,6 +74,7 @@ test.describe('dodawanie', () => {
     expect(await butelki(page)).toEqual([]);
     await page.click('#but-mniej');
     await expect(page.locator('#but-sztuk')).toHaveValue('1');
+    await page.fill('#but-sztuk', '');
     await page.click('#but-mniej');
     await expect(page.locator('#but-sztuk')).toHaveValue('1');
     await page.click('#but-wiecej');
@@ -109,7 +110,7 @@ test.describe('dodawanie', () => {
     const obraz = await zdjecieO(page, pozycja.id);
     const przed = await stanBazy(page);
     await page.getByRole('button', { name: 'Kupiłem: Szary Zając' }).click();
-    await expect(page.locator('#but-zniknie')).toHaveText('Po zapisaniu pozycja zniknie z listy „Chcę spróbować”.');
+    await expect(page.locator('#but-informacja')).toHaveText('Dane i zdjęcie przeniesione z listy. Po zapisaniu wino zniknie z „Chcę spróbować”. Po „Anuluj” zostanie na liście.');
     await expect(page.locator('#but-notatka')).toHaveValue('z polecenia');
     await widacObraz(page.locator('#but-foto-podglad'));
     await page.click('#but-anuluj');
@@ -153,7 +154,7 @@ test.describe('takie samo wino już stoi w domu', () => {
     await expect(page.locator('#stoi-nazwa')).toHaveText('Wzgórze Lisa');
     await expect(page.locator('#stoi-rocznik')).toHaveText('Rocznik 2022');
     await expect(page.locator('#stoi-ile')).toHaveText('Masz: 2 szt. Dodajesz: 3 szt.');
-    await expect(page.locator('#okno-stoi')).toContainText('Nowe dane uzupełnią tylko puste pola.');
+    await expect(page.locator('#okno-stoi')).toContainText('Zapisane dane się nie zmienią. Nowe uzupełnią tylko puste pola.');
     await expect(page.locator('#okno-stoi button')).toHaveText(['Zwiększ do 5 szt.', 'Anuluj']);
     // „Anuluj” i „wstecz” wracają do formularza i niczego nie zmieniają.
     await page.click('#stoi-nie');
@@ -392,8 +393,10 @@ test.describe('„Otwieram”', () => {
   const resztaDanych = { producent: 'Winnica Pod Lasem', kraj: 'Polska', region: 'Dolny Śląsk', szczepy: ['Riesling'], kolor: 'białe', rodzaj: 'wytrawne' };
   const pusteDane = { producent: '', kraj: '', region: '', szczepy: [], kolor: '', rodzaj: '' };
 
-  test('butelka ze Szczegółów: reszta danych z wpisu, a rocznik, cena i miejsce z butelki', async ({ page }) => {
+  // Butelka sprzed v2.4 nie ma swoich danych wina. Nowsze sprawdza e-pola.spec.js.
+  test('butelka sprzed v2.4 ze Szczegółów: reszta danych z wpisu, a rocznik, cena i miejsce z butelki', async ({ page }) => {
     await zWpisu(page);
+    await jakPrzedV24(page);
     const stary = await wino(page, 'Srebrna Sowa');
     await otwieram(page, 'Srebrna Sowa');
     await expect(page.locator('#informacja')).toContainText('Resztę danych wina uzupełnił wcześniejszy wpis.');
@@ -403,8 +406,9 @@ test.describe('„Otwieram”', () => {
     expect((await wina(page)).find((w) => w.id === stary.id)).toEqual(stary);
   });
 
-  test('wpis poprawiony: liczą się jego obecne dane; pod inną nazwą nie są przenoszone (4.1)', async ({ page }) => {
+  test('wpis poprawiony, butelka sprzed v2.4: liczą się jego obecne dane; pod inną nazwą nie są przenoszone (4.1)', async ({ page }) => {
     await zWpisu(page);
+    await jakPrzedV24(page);
     const popraw = async (zmiany) => {
       await page.click('#z-wina');
       await page.locator('#lista li').first().click();
@@ -427,8 +431,9 @@ test.describe('„Otwieram”', () => {
     expect((await butelka(page, 'Srebrna Sowa')).sztuk).toBe(1);
   });
 
-  test('wpis usunięty: zostają dane i zdjęcie butelki, a liczba sztuk maleje', async ({ page }) => {
+  test('wpis usunięty, butelka sprzed v2.4: zostają dane i zdjęcie butelki, a liczba sztuk maleje', async ({ page }) => {
     await zWpisu(page);
+    await jakPrzedV24(page);
     await page.click('#z-wina');
     await otworzWpis(page, 'Srebrna Sowa');
     await page.click('#s-usun');
@@ -450,7 +455,7 @@ test.describe('szkic', () => {
     await page.fill('#notatka', 'przerwane');
     await expect.poll(async () => { const s = await szkic(page, 'formularz'); return s && s.dane.pola.notatka; }).toBe('przerwane');
     let nowa = await otworzPonownie(page, bledy);
-    await expect(nowa.locator('#informacja')).toContainText('Przywrócono niezapisany wpis. Dane przeniesione z butelki. Po zapisaniu zostanie w domu: 1 szt.');
+    await expect(nowa.locator('#informacja')).toContainText('Przywrócono niezapisany wpis. Dane i zdjęcie przeniesione z butelki. Po zapisaniu zostanie w domu: 1 szt.');
     expect((await butelka(nowa, 'Wzgórze Lisa')).sztuk).toBe(2);
     await zapiszWpis(nowa);
     expect((await butelka(nowa, 'Wzgórze Lisa')).sztuk).toBe(1);
@@ -539,7 +544,7 @@ test.describe('szkic', () => {
     await page.fill('#but-cena', '20');
     await expect.poll(async () => { const s = await szkic(page, 'dom-formularz'); return s && s.dane.pola.cena; }).toBe('20');
     let nowa = await otworzPonownie(page, bledy);
-    await expect(nowa.locator('#but-zniknie')).toBeVisible();
+    await expect(nowa.locator('#but-informacja')).toContainText('Po zapisaniu wino zniknie z „Chcę spróbować”.');
     await widacObraz(nowa.locator('#but-foto-podglad'));
     await nowa.click('#but-zapisz');
     await wDomu(nowa);
@@ -592,9 +597,9 @@ test.describe('kopia', () => {
     return kopia.tresc;
   }
 
-  test('ma format 4 tylko z butelkami i odtwarza wszystko w pustej aplikacji', async ({ page, drugi }) => {
+  test('odtwarza wszystko w pustej aplikacji', async ({ page, drugi }) => {
     const kopia = await dane(page);
-    expect(linie(kopia)[0].dane.format).toBe(4);
+    expect(linie(kopia)[0].dane.format).toBe(5);
     expect(linie(kopia).filter((r) => r.rekord === 'butelka')).toHaveLength(2);
     await otworz(drugi);
     await wczytajKopie(drugi, kopia);
@@ -610,9 +615,6 @@ test.describe('kopia', () => {
     await wczytajKopie(drugi, kopia);
     await expect(komunikat(drugi)).toHaveText('Wczytano kopię. Dodane: 0. Zastąpione: 0. Pominięte: 1.');
     expect((await stanBazy(drugi)).magazyny).toEqual(b);
-    // Bez butelek format zostaje taki jak w v2.0.
-    await drugi.evaluate(async () => { for (const x of await Baza.butelki()) await Baza.usunButelke(x.id); });
-    expect(linie((await zapiszKopie(drugi)).tresc)[0].dane.format).toBe(3);
   });
 
   test('pyta o każdą różną butelkę; „Pomiń” liczy się do „Pominięte” (Ogólne 52)', async ({ page }) => {

@@ -376,7 +376,6 @@ a.obrys-zloty { min-height: 52px; border-radius: 26px; font-size: 16px; }
 /* Nazwa jest tak wysoka jak zdjęcie, a pole tekstu wypełnia ją całą, więc działa dotknięcie w dowolnym miejscu. */
 #chce-p-nazwa, #but-p-nazwa { min-height: 140px; }
 #chce-nazwa, #but-nazwa { flex: 1 0 auto; }
-#chce-form { gap: 16px; }
 #chce-form textarea { padding: 4px 0; line-height: 1.35; overflow: hidden; }
 #chce-usun { margin-bottom: 12px; }
 .chce-masz { gap: 8px; }
@@ -413,7 +412,7 @@ a.obrys-zloty { min-height: 52px; border-radius: 26px; font-size: 16px; }
 .podpowiedz-region { display: flex; align-items: center; gap: 10px; }
 .podpowiedz-region .wybor { flex: 0 1 auto; min-width: 0; padding: 4px 18px; overflow-wrap: anywhere; }
 .podpowiedz-region .podpis { flex: 1 1 120px; }
-#kolor-skad { margin-top: 6px; }
+[id$="kolor-skad"] { margin-top: 6px; }
 .pole.do-sprawdzenia { border-color: var(--zloto); }
 .rocznik-sprawdz { padding-bottom: 4px; font-size: 14px; color: var(--zloto); }
 
@@ -456,13 +455,13 @@ a.obrys-zloty { min-height: 52px; border-radius: 26px; font-size: 16px; }
 #dom-pusto p, #wlasne-pusto p { margin: 0; }
 #dom-pusto p + p, #wlasne-pusto p + p { margin-top: 8px; font-size: 15px; line-height: 1.45; color: var(--szary); }
 .mam-w-domu { min-height: 52px; border: 2px solid var(--zloto); border-radius: 26px; background: var(--karta); font-size: 16px; font-weight: 700; }
+#but-informacja, #chce-informacja { line-height: 1.4; }
 #but-form textarea { padding: 4px 0; line-height: 1.35; overflow: hidden; }
 .but-sztuki { flex-direction: row; align-items: center; justify-content: space-between; gap: 12px; }
 .but-sztuki div { flex: none; width: 180px; display: flex; align-items: center; gap: 8px; }
 .pole.but-sztuki input { flex: 1; height: 48px; font-size: 22px; font-weight: 700; text-align: center; }
 .but-sztuki button { flex: none; width: 48px; height: 48px; border: 1px solid var(--obrys); border-radius: 24px; background: none; padding: 0; font-size: 24px; font-weight: 700; }
 #but-usun { margin-top: 6px; }
-#but-zniknie { line-height: 1.4; }
 #okno-stoi .okno, #potwierdz-butelke .okno { max-height: 100%; overflow-y: auto; }
 #okno-stoi .okno > *, #potwierdz-butelke .okno > * { flex: none; }
 #potwierdz-butelke h2 { overflow-wrap: anywhere; }

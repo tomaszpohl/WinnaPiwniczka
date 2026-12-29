@@ -317,6 +317,37 @@ async function bezOsieroconychZdjec(strona) {
 
 const zdjecieO = async (strona, id) => (await stanBazy(strona)).magazyny.zdjecia.find((z) => z.id === id).dane;
 
+// „Więcej szczegółów” w dowolnym formularzu. p: '' to wino, 'chce-' to „Chcę spróbować”, 'but-' to butelka.
+async function wybierzWFormularzu(strona, p, typ, nazwy) {
+  const formularz = strona.locator({ '': '#ekran-form', 'chce-': '#ekran-chce-dodaj', 'but-': '#ekran-butelka' }[p]);
+  await formularz.locator(`.otworz[data-lista="${typ}"]`).click();
+  for (const nazwa of [].concat(nazwy)) {
+    await strona.fill('#szukaj', nazwa);
+    await strona.locator('#pozycje .pozycja').filter({ hasText: new RegExp('^' + nazwa) }).first().click();
+  }
+  if (typ === 'szczep') await strona.click('#gotowe');
+  await expect(formularz).toBeVisible();
+}
+
+async function wypelnijPola(strona, p, w) {
+  if (await strona.locator(`#${p}szczegoly`).isHidden()) await strona.click(`#${p}wiecej-pol`);
+  for (const pole of ['producent', 'rocznik', 'cena', 'miejsce', 'profil']) if (w[pole] !== undefined) await strona.fill(`#${p}${pole}`, w[pole]);
+  if (w.kraj) await wybierzWFormularzu(strona, p, 'kraj', w.kraj);
+  if (w.region) await wybierzWFormularzu(strona, p, 'region', w.region);
+  if (w.szczepy) await wybierzWFormularzu(strona, p, 'szczep', w.szczepy);
+  for (const pole of ['kolor', 'rodzaj']) if (w[pole]) await strona.click(`#${p}${pole} .wybor[data-wartosc="${w[pole]}"]`);
+}
+
+// Butelki bez pól dodanych w v2.4, jak zapisane w v2.3. Potem aplikacja otwiera się od nowa, na „W domu”.
+async function jakPrzedV24(strona) {
+  await strona.evaluate(async () => {
+    const bez = ({ producent, kraj, region, szczepy, kolor, rodzaj, profil, ...reszta }) => reszta;
+    for (const b of await Baza.butelki()) await Baza.zapiszButelke(bez(b), null);
+  });
+  await otworz(strona);
+  await strona.click('#z-dom');
+}
+
 /* ---------- „Własne pozycje” (od v2.2) ---------- */
 
 const wlasnaPozycja = (strona, nazwa) => strona.locator('#wlasne-grupy .wlasna').filter({ has: strona.locator(`b:text-is("${nazwa}")`) });
@@ -397,6 +428,6 @@ const poNumerze = (rekordy) => [...rekordy].sort((a, b) => (a.id < b.id ? -1 : 1
 module.exports = {
   test, expect, TERAZ, DZIS, przygotujStrone, otworz, otworzPonownie, stanBazy, wina, wino, wstawStareDane, etykieta, dodajZdjecie, dodajZdjecieChce,
   widacObraz, rozwin, ustawOcene, wybierzZListy, wypelnij, noweWino, dodajWino, dodajDoSprobowania, edytujPozycje, karta, naLiscie, otworzWpis,
-  dodajZdjecieButelki, wypelnijButelke, dodajButelke, kartaButelki, edytujButelke, otwieram, butelki, butelkiZ, butelka, bezOsieroconychZdjec, zdjecieO,
+  dodajZdjecieButelki, wypelnijButelke, dodajButelke, kartaButelki, edytujButelke, otwieram, butelki, butelkiZ, butelka, bezOsieroconychZdjec, zdjecieO, jakPrzedV24, wybierzWFormularzu, wypelnijPola,
   wlasnaPozycja, doWlasnych, otworzWlasna, poprawWlasna, usunWlasna, polaSzczegolow, zapiszKopie, wczytajKopie, daneTestowe, poNumerze,
 };

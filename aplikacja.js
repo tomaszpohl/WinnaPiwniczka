@@ -535,8 +535,7 @@ function otworzFormularz({ edytowany = null, zListy = null, zDomu = null, ponown
   if (w) for (const p of POLA_TEKSTOWE) $(p).value = w[p] || '';
   else $('data').value = dzisiaj();
   if (zListy) {
-    $('nazwa').value = zListy.pozycja.nazwa;
-    $('notatka').value = zListy.pozycja.notatka;
+    przeniesPola({ ...wezPola(zListy.pozycja, POLA_POZYCJI), nazwa: zListy.pozycja.nazwa, notatka: zListy.pozycja.notatka });
     wpis.miniatura = zListy.miniatura;
     przejmijZdjecie(zListy.zdjecie);
   }
@@ -566,19 +565,22 @@ function otworzFormularz({ edytowany = null, zListy = null, zDomu = null, ponown
 
 // Data jest dzisiejsza. Ocena, notatka, cena, miejsce i „Kupię ponownie” zostają puste.
 function przeniesDane({ wino, zdjecie }) {
-  for (const p of ['nazwa', 'producent', 'rocznik']) $(p).value = wino[p] || '';
-  for (const p of ['kraj', 'region', 'kolor', 'rodzaj']) wpis[p] = wino[p] || '';
-  wpis.szczepy = [...(wino.szczepy || [])];
+  przeniesPola({ ...wezPola(wino), profil: '', nazwa: wino.nazwa, rocznik: wino.rocznik });
   wpis.miniatura = wino.miniatura || null;
   przejmijZdjecie(zdjecie);
 }
 
-// Nazwa, rocznik i to, co wpisano przy zakupie, są zawsze z butelki. Reszta z wpisu, z którego pochodzi.
+// Wszystko z butelki, także puste pola (61.5). Tylko butelka sprzed v2.4 bierze resztę z wpisu, z którego pochodzi.
 function przeniesButelke({ butelka, zrodlo, zdjecie, miniatura }) {
-  if (zrodlo) przeniesDane({ wino: zrodlo, zdjecie: null });
-  for (const p of ['nazwa', 'rocznik', 'cena', 'miejsce', 'notatka']) $(p).value = butelka[p] || '';
+  przeniesPola({ ...butelka, ...daneButelki(butelka, zrodlo) });
   wpis.miniatura = miniatura;
   przejmijZdjecie(zdjecie);
+}
+
+// Wpisuje do nowego wpisu pola z innego zapisu. Data, ocena i „Kupię ponownie” zostają.
+function przeniesPola(zapis) {
+  for (const p of POLA_TEKSTOWE) if (p !== 'data') $(p).value = zapis[p] || '';
+  for (const p of POLA_WYBORU) wpis[p] = p === 'szczepy' ? [...zapis.szczepy] : zapis[p];
 }
 
 // Nowy wpis dostaje własną kopię zdjęcia. Wspólne dla „Piję ponownie”, „Spróbowałem” i „Otwieram”.
@@ -604,7 +606,7 @@ function wypelnijZeSzkicu(szkic) {
 function pokazInformacje(zeSzkicu) {
   const teksty = [
     zeSzkicu && 'Przywrócono niezapisany wpis.',
-    wpis.chceId && (wpis.chceZdjecie ? 'Nazwa, notatka i zdjęcie' : 'Nazwa i notatka') + ' przeniesione z listy. Po zapisaniu wino zniknie z „Chcę spróbować”. Po „Anuluj” zostanie na liście.',
+    wpis.chceId && (wpis.chceZdjecie ? 'Dane i zdjęcie' : 'Dane') + ' przeniesione z listy. Po zapisaniu wino zniknie z „Chcę spróbować”. Po „Anuluj” zostanie na liście.',
     wpis.butelkaId && opisOtwierania(wpis),
     wpis.zrodloId && 'Dane wina i zdjęcie przeniesione z wcześniejszego wpisu. Tamten wpis się nie zmieni.',
   ].filter(Boolean);
@@ -622,12 +624,6 @@ function stan() {
 }
 
 const wypelniony = () => stan() !== wpis.stanPoczatkowy;
-
-function rozwin(otwarte) {
-  $('szczegoly').hidden = !otwarte;
-  $('wiecej-pol').setAttribute('aria-expanded', String(otwarte));
-  $('wiecej-pol').textContent = 'Więcej szczegółów ' + (otwarte ? '▴' : '▾');
-}
 
 function pokazOcene() {
   const o = wpis.ocena;
@@ -659,71 +655,6 @@ function zbudujGwiazdki() {
     });
     $('gwiazdki').append(g);
   }
-}
-
-function pokazWybory() {
-  const kupie = wpis.kupie === true ? 'tak' : wpis.kupie === false ? 'nie' : '';
-  for (const [grupa, wartosc] of [['kupie', kupie], ['kolor', wpis.kolor], ['rodzaj', wpis.rodzaj]]) {
-    $(grupa).querySelectorAll('.wybor').forEach((p) => {
-      p.setAttribute('aria-pressed', String(p.dataset.wartosc === wartosc));
-    });
-  }
-  $('t-kraj').textContent = wpis.kraj || 'Wybierz';
-  $('t-region').textContent = wpis.region || 'Wybierz';
-  $('t-szczep').textContent = wpis.szczepy.join(', ') || 'Wybierz';
-  pokazPodpowiedzi();
-  pokazRocznik();
-}
-
-/* ---------- podpowiedzi przy pustych polach (A8) ---------- */
-
-// Kolor podpowiadamy tylko wtedy, gdy wszystkie znane szczepy dają ten sam.
-function kolorZeSzczepow() {
-  const kolory = wpis.szczepy.map((s) => Object.keys(KOLOR_SZCZEPU).find((k) => KOLOR_SZCZEPU[k].some((n) => taSamaNazwa(n, s)))).filter(Boolean);
-  return new Set(kolory).size === 1 ? kolory[0] : '';
-}
-
-// Region (albo sam kraj) z najnowszego wpisu tego samego producenta.
-function miejsceProducenta() {
-  const producent = $('producent').value.trim();
-  if (!producent || wpis.region) return null;
-  const znane = karty.map((k) => k.wino).filter((w) => w.id !== wpis.id && w.producent && taSamaNazwa(w.producent, producent)
-    && (!wpis.kraj || w.kraj === wpis.kraj));
-  const zRegionem = znane.find((w) => w.region);
-  if (zRegionem) return { region: zRegionem.region, kraj: zRegionem.kraj };
-  const zKrajem = !wpis.kraj && znane.find((w) => w.kraj);
-  return zKrajem ? { region: '', kraj: zKrajem.kraj } : null;
-}
-
-function pokazPodpowiedzi() {
-  const kolor = wpis.kolor ? '' : kolorZeSzczepow();
-  $('kolor').querySelectorAll('.wybor').forEach((p) => {
-    const ta = p.dataset.wartosc === kolor;
-    p.classList.toggle('podpowiadany', ta);
-    p.textContent = p.dataset.wartosc + (ta ? '?' : '');
-  });
-  $('kolor-skad').hidden = !kolor;
-  $('kolor-skad').textContent = `Podpowiedź ze szczepu: ${wpis.szczepy.join(', ')}. Dotknij, żeby wpisać.`;
-
-  const miejsce = miejsceProducenta();
-  $('podpowiedz-region').hidden = !miejsce;
-  if (miejsce) $('przyjmij-region').textContent = (miejsce.region || miejsce.kraj) + '?';
-}
-
-function przyjmijRegion() {
-  const miejsce = miejsceProducenta();
-  if (!miejsce) return;
-  if (miejsce.region) wpis.region = miejsce.region;
-  if (!wpis.kraj) wpis.kraj = miejsce.kraj;
-  pokazWybory();
-  planujSzkic();
-}
-
-// Po „Wklej opis” bez rocznika. Niczego nie blokuje.
-function pokazRocznik() {
-  const brak = wpis.sprawdzRocznik && !$('rocznik').value.trim();
-  $('p-rocznik').classList.toggle('do-sprawdzenia', brak);
-  $('rocznik-sprawdz').hidden = !brak;
 }
 
 /* ---------- „To wino już masz” (A7) ---------- */
@@ -889,13 +820,13 @@ function pokazZdjecie() {
   // Gdy brakuje dużego zdjęcia, pokazujemy miniaturę.
   const obraz = wpis.zdjecie || wpis.miniatura;
   pokazPodglad('', obraz, Boolean(wpis.oryginal && wpis.usunieteZdjecie));
-  $('z-opisu').hidden = !obraz;
 }
 
 // przedrostek: '' to formularz wina, 'chce-' to „Chcę spróbować”, 'but-' to butelka.
 // zniknie: zapisane zdjęcie usunięto przy edycji, więc mówimy, kiedy zniknie na stałe.
 function pokazPodglad(przedrostek, obraz, zniknie = false) {
   $(przedrostek + 'usun-zdjecie').hidden = !obraz;
+  $(przedrostek + 'z-opisu').hidden = !obraz;  // „Szukaj po zdjęciu” i „Wklej opis”
   $(przedrostek + 'foto-zniknie').hidden = !zniknie;
   const podglad = $(przedrostek + 'foto-podglad');
   if (podglad.src) URL.revokeObjectURL(podglad.src);
@@ -1100,6 +1031,24 @@ window.addEventListener('popstate', (e) => {
   if (zdjecieWstecz(cel)) return;
   if (wlasneWstecz(cel)) return;
   if (kopiaWstecz(cel)) return;
+  // Lista i okno z opisem leżą nad jednym z trzech formularzy, więc zamykają się przed nim.
+  if (ekran === 'wybor' && cel !== 'wybor') {
+    wrocZListy();
+    if (cel === 'opis' || (!opisOtwarty && cel === ekran)) return;
+  }
+  if (opisOtwarty && cel !== 'opis' && ekran !== 'wybor') {
+    schowajOpis();
+    if (cel === ekran) return;
+  }
+  // „Naprzód” nie otwiera ponownie zamkniętej listy ani okna z opisem.
+  if (cel === 'wybor') {
+    if (ekran !== 'wybor') history.back();
+    return;
+  }
+  if (cel === 'opis') {
+    if (!opisOtwarty) history.back();
+    return;
+  }
   if (chceWstecz(cel)) return;
   if (butelkaWstecz(cel)) return;
   if (wybierane) {
@@ -1108,19 +1057,6 @@ window.addEventListener('popstate', (e) => {
   }
   // „Naprzód” nie otwiera ponownie zamkniętego okna filtrów.
   if (cel === 'filtry') { history.back(); return; }
-  if (ekran === 'wybor') {
-    wrocZListy();
-    if (cel === 'form' || cel === 'opis') return;
-  }
-  if (opisOtwarty && cel !== 'opis') {
-    schowajOpis();
-    if (cel === 'form') return;
-  }
-  // „Naprzód” nie otwiera ponownie okna z opisem.
-  if (cel === 'opis') {
-    if (!opisOtwarty) history.back();
-    return;
-  }
   if (ekran === 'form' && cel !== 'form') {
     pozaFormularzem = true;
     doOtwarcia = null;
@@ -1143,135 +1079,6 @@ window.addEventListener('beforeunload', (e) => {
   if ((wpis && wypelniony()) || chceWypelnione() || butelkaZmieniona() || nazwaZmieniona()) { e.preventDefault(); e.returnValue = ''; }
 });
 
-/* ---------- listy: kraj, region, szczepy ---------- */
-
-const wlasneTypu = (typ) => wlasne.filter((w) => w.typ === typ);
-const kraje = () => [...Object.keys(REGIONY), ...wlasneTypu('kraj').map((w) => w.nazwa)];
-
-// wszystkieMoje: własne regiony, z którymi porównujemy; przy poprawianiu bez poprawianego.
-function regiony(kraj, wszystkieMoje = wlasneTypu('region')) {
-  // Region dodany kiedyś przez właściciela nie powtarza się, gdy trafił też na gotową listę.
-  // Własny region bez kraju dostaje na liście kraj z gotowej pozycji; zapisane dane się nie zmieniają.
-  const ten = (w, nazwa, k) => (!w.kraj || w.kraj === k) && taSamaNazwa(w.nazwa, nazwa);
-  const gotowe = Object.entries(REGIONY)
-    .filter(([k]) => !kraj || k === kraj)
-    .flatMap(([k, r]) => r.map((nazwa) => ({ nazwa: (wszystkieMoje.find((w) => ten(w, nazwa, k)) || { nazwa }).nazwa, kraj: k })));
-  const moje = wszystkieMoje.filter((w) => (!kraj || w.kraj === kraj)
-    && !Object.entries(REGIONY).some(([k, r]) => r.some((nazwa) => ten(w, nazwa, k))));
-  return [...gotowe, ...moje.map((w) => ({ nazwa: w.nazwa, kraj: w.kraj }))];
-}
-
-function pozycjeListy() {
-  if (lista === 'kraj') return kraje().map((nazwa) => ({ nazwa })).sort(poPolsku);
-  if (lista === 'region') {
-    return regiony(celListy.kraj).map((r) => ({ ...r, podpis: celListy.kraj ? '' : r.kraj })).sort(poPolsku);
-  }
-  // Szczep dodany kiedyś przez właściciela nie powtarza się, gdy trafił też na gotową listę.
-  const moje = wlasneTypu('szczep').map((w) => w.nazwa);
-  return [...SZCZEPY.filter((s) => !moje.some((m) => taSamaNazwa(m, s))), ...moje].map((nazwa) => ({ nazwa }));
-}
-
-const wybrana = (nazwa) => (lista === 'szczep' ? celListy.szczepy.includes(nazwa) : celListy[lista] === nazwa);
-
-// cel z funkcją gotowe(): jedna pozycja dla okna „Wklej opis”.
-function otworzListe(typ, cel = wpis) {
-  lista = typ;
-  celListy = cel;
-  document.activeElement.blur();
-  $('szukaj').value = '';
-  $('tytul-wyboru').textContent = typ === 'kraj' ? 'Kraj'
-    : typ === 'szczep' ? 'Szczepy'
-      : cel.kraj ? 'Region: ' + cel.kraj : 'Region';
-  $('okno-opisu').hidden = true;
-  $('zamknij').textContent = typ === 'szczep' && !cel.gotowe ? 'Zamknij' : 'Anuluj';
-  pokaz('wybor');
-  rysujListe();
-  $('pozycje').parentElement.scrollTop = 0;
-  history.pushState({ e: 'wybor' }, '');
-}
-
-function zamknijListe() {
-  if (ekran !== 'wybor') return;
-  wrocZListy();
-  cofnij();
-}
-
-function wrocZListy() {
-  pokaz('form');
-  $('okno-opisu').hidden = !opisOtwarty;
-  if (opisOtwarty) { rysujPropozycje(); return; }
-  pokazWybory();
-  planujSzkic();
-}
-
-function rysujListe() {
-  const fraza = $('szukaj').value.trim();
-  const widoczne = pozycjeListy().filter((p) => uprosc(p.nazwa).includes(uprosc(fraza)));
-
-  $('pozycje').replaceChildren(...widoczne.map((p) => {
-    const przycisk = element('button', 'pozycja');
-    przycisk.type = 'button';
-    const napis = element('span', '', p.nazwa);
-    if (p.podpis) napis.append(element('small', '', p.podpis));
-    const znak = element('span', '', wybrana(p.nazwa) ? '✓' : '');
-    znak.setAttribute('aria-hidden', 'true');
-    przycisk.setAttribute('aria-pressed', String(wybrana(p.nazwa)));
-    przycisk.append(napis, znak);
-    przycisk.addEventListener('click', () => wybierz(p));
-    return przycisk;
-  }));
-
-  $('brak').hidden = widoczne.length > 0;
-  $('dodaj-wlasna').hidden = !fraza || pozycjeListy().some((p) => taSamaNazwa(p.nazwa, fraza));
-  $('dodaj-wlasna').textContent = `Dodaj „${fraza}”`;
-  $('gotowe').hidden = lista !== 'szczep' || Boolean(celListy.gotowe);
-  $('gotowe').textContent = `Gotowe (${celListy.szczepy.length})`;
-}
-
-function wybierz(pozycja) {
-  const { nazwa } = pozycja;
-  if (celListy.gotowe) {
-    celListy.gotowe(nazwa, pozycja.kraj);
-    zamknijListe();
-    return;
-  }
-  if (lista === 'szczep') {
-    wpis.szczepy = wybrana(nazwa) ? wpis.szczepy.filter((s) => s !== nazwa) : [...wpis.szczepy, nazwa];
-    rysujListe();
-    return;
-  }
-  // Ponowne dotknięcie zaznaczonej pozycji czyści pole.
-  if (wybrana(nazwa)) {
-    wpis[lista] = '';
-  } else if (lista === 'kraj') {
-    wpis.kraj = nazwa;
-    if (!regiony(nazwa).some((r) => r.nazwa === wpis.region)) wpis.region = '';
-  } else {
-    wpis.region = nazwa;
-    wpis.kraj = pozycja.kraj || wpis.kraj;
-  }
-  zamknijListe();
-}
-
-async function dodajWlasna() {
-  const nazwa = $('szukaj').value.trim().replace(/\s+/g, ' ');
-  if (!nazwa || pozycjeListy().some((p) => taSamaNazwa(p.nazwa, nazwa))) return;
-  const pozycja = { id: nowyNumer(), typ: lista, nazwa, kraj: lista === 'region' ? celListy.kraj : '' };
-  $('dodaj-wlasna').disabled = true;
-  try {
-    await Baza.dodajWlasna(pozycja);
-  } catch (blad) {
-    console.error(blad);
-    alert('Nie udało się dodać pozycji.');
-    return;
-  } finally {
-    $('dodaj-wlasna').disabled = false;
-  }
-  wlasne.push(pozycja);
-  $('szukaj').value = '';
-  wybierz(pozycja);
-}
-
 /* ---------- klawiatura na telefonie ---------- */
 
 function dopasujWysokosc(zdarzenie) {
@@ -1290,6 +1097,7 @@ async function start() {
   history.replaceState({ e: 'lista' }, '');
   $('wersja').textContent = WERSJA_APLIKACJI;
   zbudujGwiazdki();
+  zbudujPola();
 
   $('dodaj').addEventListener('click', () => otworzFormularz());
   $('szukaj-wina').addEventListener('input', doGory);
@@ -1326,10 +1134,6 @@ async function start() {
     if (ekran === 'szczegoly' && !usuwa) otworzZdjecie(ogladany.wino.nazwa, ogladany.zdjecie || ogladany.wino.miniatura, $('s-powieksz'));
   });
   $('s-lens').addEventListener('click', () => szukajPoZdjeciu(ogladany.zdjecie || ogladany.wino.miniatura));
-  $('form-lens').addEventListener('click', () => {
-    zapiszSzkic(true);  // telefon może zamknąć aplikację, gdy właściciel jest w Google
-    szukajPoZdjeciu(wpis.zdjecie || wpis.miniatura);
-  });
   $('usun-tak').addEventListener('click', usun);
   $('usun-nie').addEventListener('click', () => { $('potwierdz-usuniecie').hidden = true; pominDrugieDotkniecie(); });
   $('anuluj').addEventListener('click', anuluj);
@@ -1361,39 +1165,23 @@ async function start() {
   $('usun-zdjecie').addEventListener('click', usunZdjecie);
   $('mniej').addEventListener('click', () => ustawOcene(wpis.ocena - 0.5));
   $('wiecej').addEventListener('click', () => ustawOcene(wpis.ocena ? wpis.ocena + 0.5 : 1));
-  $('wiecej-pol').addEventListener('click', () => rozwin($('szczegoly').hidden));
   for (const p of ['nazwa', 'data']) {
     $(p).addEventListener('input', () => czyscBlad(p));
   }
   $('nazwa').addEventListener('input', pokazMasz);
-  $('producent').addEventListener('input', pokazPodpowiedzi);
-  $('przyjmij-region').addEventListener('click', przyjmijRegion);
-  $('rocznik').addEventListener('input', pokazRocznik);
   $('form').addEventListener('input', planujSzkic);
-  for (const grupa of ['kupie', 'kolor', 'rodzaj']) {
-    $(grupa).addEventListener('click', (e) => {
-      const p = e.target.closest('.wybor');
-      if (!p) return;
-      // Ponowne dotknięcie odznacza.
-      const w = p.getAttribute('aria-pressed') === 'true' ? '' : p.dataset.wartosc;
-      if (grupa === 'kupie') wpis.kupie = w ? w === 'tak' : null;
-      else wpis[grupa] = w;
-      pokazWybory();
-      planujSzkic();
-    });
-  }
+  $('kupie').addEventListener('click', (e) => {
+    const p = e.target.closest('.wybor');
+    if (!p) return;
+    // Ponowne dotknięcie odznacza.
+    wpis.kupie = p.getAttribute('aria-pressed') === 'true' ? null : p.dataset.wartosc === 'tak';
+    pokazWybory();
+    planujSzkic();
+  });
   // Enter w polu nie zapisuje wpisu przez przypadek, tylko chowa klawiaturę.
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Enter' && e.target.matches('input, #chce-nazwa, .jedna-linia')) { e.preventDefault(); e.target.blur(); }
   });
-
-  document.querySelectorAll('.otworz[data-lista]').forEach((p) => {
-    p.addEventListener('click', () => otworzListe(p.dataset.lista));
-  });
-  $('zamknij').addEventListener('click', zamknijListe);
-  $('gotowe').addEventListener('click', zamknijListe);
-  $('szukaj').addEventListener('input', rysujListe);
-  $('dodaj-wlasna').addEventListener('click', dodajWlasna);
 
   if (window.visualViewport) {
     visualViewport.addEventListener('resize', dopasujWysokosc);
@@ -1401,6 +1189,7 @@ async function start() {
     dopasujWysokosc();
   }
 
+  przygotujPola();
   przygotujKopie();
   przygotujChce();
   przygotujDom();

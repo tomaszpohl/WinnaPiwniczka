@@ -34,6 +34,8 @@ const dom = async (s) => { await s.click('#z-dom'); };
 const edycjaButelki = async (s) => { await dom(s); await edytujButelke(s, 'Wzgórze Lisa'); };
 const juzStoi = async (s) => { await dom(s); await s.click('#dom-dodaj'); await s.fill('#but-nazwa', 'Wzgórze Lisa'); await s.fill('#but-rocznik', '2022'); await s.click('#but-zapisz'); };
 const wlasne = async (s) => { await s.click('#ustawienia'); await s.click('#do-wlasnych'); };
+// Od v2.4 formularz edycji jest dłuższy niż ekran.
+const doPrzycisku = (s, przycisk) => s.locator(przycisk).scrollIntoViewIfNeeded();
 const popraw = async (s) => { await wlasne(s); await s.locator('.wlasna', { hasText: 'Rieslng' }).click(); };
 
 // [opis, przycisk, kroki przed dotknięciem]
@@ -46,8 +48,8 @@ const PRZYCISKI = [
   ['Poprawianie: „Odrzuć zmiany”', '#odrzuc-tak', async (s) => { await popraw(s); await s.fill('#wl-nazwa', 'X'); await s.click('#wl-anuluj'); }],
   // Czerwony przycisk w pytaniu bywa w tym samym miejscu, więc drugie dotknięcie nie może usunąć od razu (Ogólne 57).
   ['Szczegóły: „Usuń wpis” tylko otwiera pytanie', '#s-usun', async (s) => { await otworzWpis(s, 'Srebrna Sowa'); await s.locator('#s-usun').scrollIntoViewIfNeeded(); }],
-  ['„Chcę spróbować”: „Usuń z listy” tylko otwiera pytanie', '#chce-usun', edycjaChce],
-  ['Butelka: „Usuń butelkę” tylko otwiera pytanie', '#but-usun', edycjaButelki],
+  ['„Chcę spróbować”: „Usuń z listy” tylko otwiera pytanie', '#chce-usun', async (s) => { await edycjaChce(s); await doPrzycisku(s, '#chce-usun'); }],
+  ['Butelka: „Usuń butelkę” tylko otwiera pytanie', '#but-usun', async (s) => { await edycjaButelki(s); await doPrzycisku(s, '#but-usun'); }],
   ['Własna pozycja: „Usuń z listy” tylko otwiera pytanie', '#wl-usun', popraw],
   ['Usuwanie własnej pozycji: „Anuluj”', '#wl-usun-nie', async (s) => { await popraw(s); await s.click('#wl-usun'); }],
   ['Usuwanie własnej pozycji: „Usuń z listy”', '#wl-usun-tak', async (s) => { await popraw(s); await s.click('#wl-usun'); }],
@@ -89,6 +91,19 @@ const PRZYCISKI = [
   ['Butelka: „Odrzuć zmiany”', '#odrzuc-tak', async (s) => { await edycjaButelki(s); await s.fill('#but-cena', '9'); await s.click('#but-anuluj'); }],
   ['„To wino już stoi w domu”: „Anuluj”', '#stoi-nie', juzStoi],
   ['„To wino już stoi w domu”: „Zwiększ”', '#stoi-zwieksz', juzStoi],
+  // Ogólne 59: „Anuluj” w oknie leży w miejscu „Zapisz”, więc okno ma zostać otwarte.
+  ['Butelka: „Zapisz” przy takim samym winie w domu tylko otwiera okno', '#but-zapisz', async (s) => { await dom(s); await s.click('#dom-dodaj'); await s.fill('#but-nazwa', 'Wzgórze Lisa'); await s.fill('#but-rocznik', '2022'); }],
+  ...[['„Chcę spróbować”', 'chce-', '#ekran-chce-dodaj', edycjaChce], ['Butelka', 'but-', '#ekran-butelka', edycjaButelki]].flatMap(([gdzie, p, ekran, kroki]) => {
+    const listaTu = (typ) => async (s) => { await kroki(s); await s.locator(`${ekran} .otworz[data-lista="${typ}"]`).click(); };
+    const opisTu = async (s) => { await kroki(s); await s.locator(`#${p}foto`).setInputFiles(await etykieta(s)); await s.click(`#${p}wklej-opis`); await expect(s.locator('#okno-opisu')).toBeVisible(); };
+    return [
+      [`${gdzie}: lista krajów, „Anuluj”`, '#zamknij', listaTu('kraj')],
+      [`${gdzie}: lista krajów, wybór`, '#pozycje .pozycja >> nth=2', listaTu('kraj')],
+      [`${gdzie}: lista szczepów, „Gotowe”`, '#gotowe', listaTu('szczep')],
+      [`${gdzie}: opis, „Zamknij”`, '#opis-zamknij', opisTu],
+      [`${gdzie}: opis, „Uzupełnij”`, '#opis-uzupelnij', async (s) => { await opisTu(s); await s.fill('#opis-tekst', OPIS); await s.click('#opis-rozpoznaj'); }],
+    ];
+  }),
   ['Usuwanie butelki: „Anuluj”', '#but-usun-nie', async (s) => { await edycjaButelki(s); await s.click('#but-usun'); }],
   ['Usuwanie butelki: „Usuń butelkę”', '#but-usun-tak', async (s) => { await edycjaButelki(s); await s.click('#but-usun'); }],
 ];
@@ -169,6 +184,7 @@ for (const [nazwa, przycisk, tak, kroki] of [
     await otworz(page);
     const ile = async () => { const { chce: c, zdjecia: z } = (await stanBazy(page)).magazyny; return c.length + z.filter((x) => x.butelka).length; };
     await kroki(page);
+    await doPrzycisku(page, przycisk);
     await page.waitForTimeout(500);
     const m = await wSrodek(page.locator(przycisk));
     await page.touchscreen.tap(...m);
@@ -210,5 +226,5 @@ test('każdy przycisk, który zamyka ekran albo okno albo pyta o usunięcie, jes
   // Samo history.back() zostaje tylko w obsłudze „naprzód”, a history.go() tylko w cofnij().
   const wolne = fs.readdirSync(REPO).filter((p) => p.endsWith('.js')).flatMap((p) => fs.readFileSync(path.join(REPO, p), 'utf8').split('\n')
     .filter((l) => /history\.(back|go)\(/.test(l)).map((l) => `${p}: ${l.trim()}`));
-  expect(wolne.filter((l) => !/history\.back\(\); return true; \}|cel === 'filtry'|if \(!opisOtwarty\)/.test(l))).toEqual(['aplikacja.js: history.go(-ile);']);
+  expect(wolne.filter((l) => !/history\.back\(\); return true; \}|cel === 'filtry'|if \(!opisOtwarty\)|if \(ekran !== 'wybor'\)/.test(l))).toEqual(['aplikacja.js: history.go(-ile);']);
 });

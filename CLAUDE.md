@@ -31,6 +31,7 @@ Pierwszeństwo przy sprzeczności: decyzja właściciela, potem specyfikacja, po
 - Skrypty dzielą jeden zakres, więc kolejność w `index.html` ma znaczenie: `aplikacja.js` jest ostatni.
 - Dane: IndexedDB. Klucze i nazwy są w specyfikacji, punkt 6.
 - Zmiana układu bazy: podnieś `WERSJA` w `baza.js` i tylko dodawaj magazyny lub pola. Stare dane i stare kopie muszą się wczytywać. Uprzedź właściciela, że po takiej zmianie nie da się wrócić do poprzedniej wersji.
+- Butelki „W domu” leżą w magazynie `zdjecia` jako rekordy z polem `butelka`, żeby v2.0 nadal otwierała bazę (`decyzje.md`, 2026-12-29). Czytaj je przez `Baza.butelki()`, a same zdjęcia przez `Baza.zdjecia()`, które butelki pomija. Rekord musi mieć `typ` i `dane`, bo inaczej v2.0 nie wczyta własnej kopii.
 - Tekst od użytkownika i ze schowka wstawiaj przez `textContent`, nigdy jako HTML.
 - Przycisk „wstecz” w telefonie obsługuje historia przeglądarki (`popstate`). Nowe okno albo ekran musi go obsłużyć.
 - Publikacja: GitHub Pages z gałęzi `main`, https://tomaszpohl.github.io/WinnaPiwniczka/.
@@ -41,11 +42,12 @@ Pierwszeństwo przy sprzeczności: decyzja właściciela, potem specyfikacja, po
 | --- | --- |
 | Ekrany i okna | `index.html`, `style.css` |
 | Lista, szczegóły, formularz, filtry, start | `aplikacja.js` |
-| „Chcę spróbować” | `chce.js` |
+| „Chcę spróbować” i przełączanie zakładek | `chce.js` |
+| „W domu”: butelki, „Otwieram”, „Kupiłem”, „Mam w domu” | `dom.js` |
 | Zdjęcie na cały ekran | `zdjecie.js` |
 | Kopia danych i ustawienia | `kopia.js` |
 | „Wklej opis”: rozpoznawanie i okno | `opis.js` |
-| Szkic formularza | `szkic.js` |
+| Szkice formularzy | `szkic.js` (szkic butelki także w `dom.js`, pozycji w `chce.js`) |
 | Kraje, regiony, szczepy, kolory szczepów | `listy.js` |
 | Baza na telefonie | `baza.js` |
 | Offline i instalacja | `sw.js`, `manifest.webmanifest`, `ikona-*.png` |
@@ -56,8 +58,8 @@ Pierwszeństwo przy sprzeczności: decyzja właściciela, potem specyfikacja, po
 - Uruchomienie wszystkich: `npm test`. Jeden plik: `npx playwright test 5-`. Pierwszy raz: `npm ci`, potem `npm run test:instalacja` (przeglądarka do testów).
 - Gdy przeglądarka jest już w systemie, a nie da się jej pobrać, podaj ścieżkę w zmiennej `PRZEGLADARKA_TESTOW`.
 - Playwright to jedyna zależność i służy tylko do testów. Aplikacja nadal nie ma zależności.
-- `testy/dane` powstało prawdziwym kodem v1.3, v1.5, v1.6, v1.8 i v1.9. Nie poprawiaj tych plików ręcznie. Gdy nowa wersja zmienia dane, dodaj dane z poprzedniej: `node testy/przygotuj-dane.js v[numer]`, i dopisz ją do pętli w `1-aktualizacja.spec.js` i `2-kopia.spec.js`.
-- `0-powrot.spec.js` uruchamia prawdziwą v1.9 z historii repozytorium: aktualizacja, powrót i kopie w obie strony. Potrzebuje pełnej historii (`git log`).
+- `testy/dane` powstało prawdziwym kodem v1.3, v1.5, v1.6, v1.8, v1.9 i v2.0. Nie poprawiaj tych plików ręcznie. Gdy nowa wersja zmienia dane, dodaj dane z poprzedniej: `node testy/przygotuj-dane.js v[numer]`, i dopisz ją do pętli w `1-aktualizacja.spec.js` i `2-kopia.spec.js`.
+- `0-powrot.spec.js` uruchamia prawdziwą v1.9 i v2.0 z historii repozytorium: aktualizacja, powrót i kopie w obie strony. Dla v2.0 także z butelkami. Potrzebuje pełnej historii (`git log`).
 - Testy nie sprawdzają telefonu: aparatu, galerii, „Udostępnij” z Lens, prawdziwego schowka, klawiatury, instalacji ani pobrania nowej wersji. To sprawdza właściciel.
 - Testy zapisuj w repozytorium i dołączaj do paczki. Test, który został tylko w rozmowie, przepada.
 - Nowa funkcja ma nowy test. Naprawiony błąd ma test, który by go wykrył.

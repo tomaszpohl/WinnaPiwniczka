@@ -1,12 +1,13 @@
 // Kopia danych: zapis do pliku, wczytanie i łączenie z obecnymi wpisami.
-// Plik ma w każdej linii jeden rekord JSON: nagłówek, własne pozycje, wina, zdjęcia, koniec.
+// Plik ma w każdej linii jeden rekord JSON: nagłówek, własne pozycje, wina, zdjęcia, „Chcę spróbować”, butelki, koniec.
 'use strict';
 
 const Kopia = (() => {
   const APLIKACJA = 'winna-piwniczka';
   // 1: bez listy „Chcę spróbować” (czyta go też wersja 1.3). 2: z listą. 3: na liście są zdjęcia.
-  // Zapisujemy najniższy, który wystarcza. Wersja 1.8 odrzuca format 3, zamiast po cichu zgubić zdjęcia.
-  const FORMATY = [1, 2, 3];
+  // 4: są butelki „W domu”.
+  // Zapisujemy najniższy, który wystarcza. Wersja 1.8 odrzuca format 3, a 2.0 format 4, zamiast po cichu zgubić dane.
+  const FORMATY = [1, 2, 3, 4];
 
   function doBase64(bufor) {
     const b = new Uint8Array(bufor);
@@ -23,20 +24,23 @@ const Kopia = (() => {
   }
 
   async function utworz() {
-    const [wlasne, wina, zdjecia, chce] = await Promise.all([Baza.wlasne(), Baza.wina(), Baza.zdjecia(), Baza.chce()]);
+    const [wlasne, wina, zdjecia, chce, butelki] = await Promise.all([Baza.wlasne(), Baza.wina(), Baza.zdjecia(), Baza.chce(), Baza.butelki()]);
     const linie = [];
     const linia = (rekord, dane) => linie.push(JSON.stringify({ rekord, dane }) + '\n');
 
-    linia('naglowek', { aplikacja: APLIKACJA, format: chce.some((p) => p.zdjecieId) ? 3 : chce.length ? 2 : 1, utworzono: new Date().toISOString() });
+    linia('naglowek', { aplikacja: APLIKACJA, format: butelki.length ? 4 : chce.some((p) => p.zdjecieId) ? 3 : chce.length ? 2 : 1, utworzono: new Date().toISOString() });
     wlasne.forEach((w) => linia('wlasna', w));
     wina.forEach((w) => linia('wino', {
       ...w,
       miniatura: w.miniatura && { typ: w.miniatura.typ, dane: doBase64(w.miniatura.dane) },
     }));
     zdjecia.forEach((z) => linia('zdjecie', { ...z, dane: doBase64(z.dane) }));
-    chce.forEach((p) => linia('chce', p.miniatura ? { ...p, miniatura: { typ: p.miniatura.typ, dane: doBase64(p.miniatura.dane) } } : p));
+    const zMiniatura = (p) => (p.miniatura ? { ...p, miniatura: { typ: p.miniatura.typ, dane: doBase64(p.miniatura.dane) } } : p);
+    chce.forEach((p) => linia('chce', zMiniatura(p)));
+    butelki.forEach((b) => linia('butelka', zMiniatura(b)));
     const ile = { wlasne: wlasne.length, wina: wina.length, zdjecia: zdjecia.length };
     if (chce.length) ile.chce = chce.length;
+    if (butelki.length) ile.butelki = butelki.length;
     linia('koniec', ile);
 
     return new File(linie, `winna-piwniczka-kopia-${dzisiaj()}.txt`, { type: 'text/plain' });
@@ -80,13 +84,26 @@ const Kopia = (() => {
     return wino;
   }
 
+  function sprawdzButelke(b) {
+    wymagaj(b && Baza.jestNumeremButelki(b.id) && napis(b.nazwa).trim() && typeof b.utworzono === 'string');
+    wymagaj(Number.isSafeInteger(b.sztuk) && b.sztuk >= 1);
+    const butelka = { ...b };
+    for (const p of ['rocznik', 'cena', 'miejsce', 'notatka']) butelka[p] = napis(b[p]);
+    if (b.zdjecieId) wymagaj(b.zdjecieId === Baza.numerEtykiety(b.id));
+    // Wersja 2.0 po powrocie zapisuje w kopii duże zdjęcie, ale gubi miniaturę. Odtwarzamy ją niżej.
+    butelka.miniatura = b.miniatura && typeof b.miniatura.dane === 'string' ? obraz(b.miniatura) : null;
+    if (typeof b.wpisId !== 'string') butelka.wpisId = null;
+    return butelka;
+  }
+
   // Zwraca całą zawartość kopii albo błąd. Niczego nie zapisuje.
   async function czytaj(plik) {
     const wina = new Map();
     const zdjecia = new Map();
     const wlasne = new Map();
     const chce = new Map();
-    const ile = { wina: 0, zdjecia: 0, wlasne: 0, chce: 0 };
+    const butelki = new Map();
+    const ile = { wina: 0, zdjecia: 0, wlasne: 0, chce: 0, butelki: 0 };
     let naglowek = false;
     let koniec = null;
 
@@ -105,7 +122,12 @@ const Kopia = (() => {
           wina.set(dane.id, sprawdzWino(dane));
         } else if (rekord === 'zdjecie') {
           ile.zdjecia++;
-          zdjecia.set(dane.id, obraz(dane));
+          // Kopia zrobiona w v2.0 po powrocie ma butelki wśród zdjęć.
+          if (dane.butelka) butelki.set(dane.butelka.id, sprawdzButelke(dane.butelka));
+          else zdjecia.set(dane.id, obraz(dane));
+        } else if (rekord === 'butelka') {
+          ile.butelki++;
+          butelki.set(dane.id, sprawdzButelke(dane));
         } else if (rekord === 'wlasna') {
           ile.wlasne++;
           wymagaj(typeof dane.id === 'string' && ['kraj', 'region', 'szczep'].includes(dane.typ) && napis(dane.nazwa));
@@ -134,7 +156,7 @@ const Kopia = (() => {
       wymagaj(false);
     }
 
-    wymagaj(koniec && ['wina', 'zdjecia', 'wlasne', 'chce'].every((k) => (koniec[k] || 0) === ile[k]), 'Plik kopii jest niepełny albo uszkodzony.');
+    wymagaj(koniec && ['wina', 'zdjecia', 'wlasne', 'chce', 'butelki'].every((k) => (koniec[k] || 0) === ile[k]), 'Plik kopii jest niepełny albo uszkodzony.');
 
     const wpisy = [...wina.values()].map((wino) => {
       const zdjecie = wino.zdjecieId ? zdjecia.get(wino.zdjecieId) : null;
@@ -148,7 +170,14 @@ const Kopia = (() => {
       if (zdjecie && !pozycja.miniatura) pozycja.miniatura = await miniaturaZeZdjecia(zdjecie, miniaturaListy) || { typ: zdjecie.typ, dane: zdjecie.dane };
       naListe.push({ pozycja, zdjecie });
     }
-    return { wpisy, wlasne: [...wlasne.values()], chce: naListe };
+    const wDomu = [];
+    for (const butelka of butelki.values()) {
+      const zdjecie = butelka.zdjecieId ? zdjecia.get(butelka.zdjecieId) : null;
+      wymagaj(zdjecie !== undefined, 'W kopii brakuje zdjęcia. Plik jest uszkodzony.');
+      if (zdjecie && !butelka.miniatura) butelka.miniatura = await miniaturaZeZdjecia(zdjecie, MINIATURA) || { typ: zdjecie.typ, dane: zdjecie.dane };
+      wDomu.push({ butelka, zdjecie });
+    }
+    return { wpisy, wlasne: [...wlasne.values()], chce: naListe, butelki: wDomu };
   }
 
   /* ---------- porównanie ---------- */
@@ -171,20 +200,22 @@ const Kopia = (() => {
     return inne;
   }
 
-  // Pozycja „Chcę spróbować”. Daty nie są różnicą, więc starsze pozycje bez daty zmiany są takie same.
-  function rozniceChce(stara, nowa) {
-    const inne = ['nazwa', 'notatka'].filter((p) => porownywalne(stara.wino[p]) !== porownywalne(nowa.wino[p]));
+  // Pozycja „Chcę spróbować” albo butelka. Daty nie są różnicą, więc starsze pozycje bez daty zmiany są takie same.
+  const POLA_CHCE = ['nazwa', 'notatka'];
+  const POLA_BUTELKI = ['nazwa', 'sztuk', 'rocznik', 'cena', 'miejsce', 'notatka'];
+  function roznicePol(pola, stara, nowa) {
+    const inne = pola.filter((p) => porownywalne(stara.wino[p]) !== porownywalne(nowa.wino[p]));
     if (!teSameBajty(stara.zdjecie, nowa.zdjecie)) inne.push('zdjecie');
     return inne;
   }
 
   // Dzieli zawartość kopii na: nowe, identyczne i różniące się.
   async function porownaj(kopia) {
-    const [wina, zdjecia, wlasne, chce] = await Promise.all([Baza.wina(), Baza.zdjecia(), Baza.wlasne(), Baza.chce()]);
+    const [wina, zdjecia, wlasne, chce, butelki] = await Promise.all([Baza.wina(), Baza.zdjecia(), Baza.wlasne(), Baza.chce(), Baza.butelki()]);
     const obecneZdjecia = new Map(zdjecia.map((z) => [z.id, z]));
     const obecne = new Map(wina.map((w) => [w.id, { wino: w, zdjecie: w.zdjecieId ? obecneZdjecia.get(w.zdjecieId) : null }]));
 
-    const wynik = { nowe: [], rozne: [], pominiete: 0, wlasne: [], chce: [], zdjeciaChce: [] };
+    const wynik = { nowe: [], rozne: [], pominiete: 0, wlasne: [], chce: [], zdjeciaChce: [], butelki: [] };
     for (const wpis of kopia.wpisy) {
       const stary = obecne.get(wpis.wino.id);
       if (!stary) { wynik.nowe.push(wpis); continue; }
@@ -199,11 +230,21 @@ const Kopia = (() => {
       if (!obecna) { wynik.chce.push({ pozycja, zdjecie }); continue; }
       const stary = { wino: obecna, zdjecie: (obecna.zdjecieId && obecneZdjecia.get(obecna.zdjecieId)) || null };
       const nowy = { wino: pozycja, zdjecie };
-      const pola = rozniceChce(stary, nowy);
+      const pola = roznicePol(POLA_CHCE, stary, nowy);
       // Jedyna różnica to zdjęcie, którego nie ma w telefonie: dodajemy je bez pytania (48.11).
       if (pola.length === 1 && pola[0] === 'zdjecie' && !stary.zdjecie) {
         wynik.zdjeciaChce.push({ pozycja: { ...obecna, zdjecieId: pozycja.zdjecieId, miniatura: pozycja.miniatura }, zdjecie });
-      } else if (pola.length) wynik.rozne.push({ stary, nowy, pola, zListy: true });
+      } else if (pola.length) wynik.rozne.push({ stary, nowy, pola, skad: 'chce' });
+    }
+
+    const wDomu = new Map(butelki.map((b) => [b.id, b]));
+    for (const { butelka, zdjecie } of kopia.butelki) {
+      const obecna = wDomu.get(butelka.id);
+      if (!obecna) { wynik.butelki.push({ butelka, zdjecie }); continue; }
+      const stary = { wino: obecna, zdjecie: (obecna.zdjecieId && obecneZdjecia.get(obecna.zdjecieId)) || null };
+      const nowy = { wino: butelka, zdjecie };
+      const pola = roznicePol(POLA_BUTELKI, stary, nowy);
+      if (pola.length) wynik.rozne.push({ stary, nowy, pola, skad: 'dom' });
     }
 
     // Własna pozycja o tej samej nazwie nie pojawia się na liście drugi raz.
@@ -229,13 +270,14 @@ const ILE_BEZ_KOPII = 5;
 const NAZWY_POL = {
   nazwa: 'Nazwa', data: 'Data degustacji', ocena: 'Ocena', kupie: 'Kupię ponownie', notatka: 'Notatka',
   producent: 'Producent', kraj: 'Kraj', region: 'Region', szczepy: 'Szczepy', rocznik: 'Rocznik',
-  kolor: 'Kolor', rodzaj: 'Rodzaj', cena: 'Cena (zł)', miejsce: 'Miejsce zakupu', profil: 'Profil', zdjecie: 'Zdjęcie',
+  kolor: 'Kolor', rodzaj: 'Rodzaj', cena: 'Cena (zł)', miejsce: 'Miejsce zakupu', profil: 'Profil', zdjecie: 'Zdjęcie', sztuk: 'Liczba sztuk',
 };
 
 let gotowyPlik = null;     // iPhone: plik czeka na drugie dotknięcie
 let czasPliku = '';        // kiedy zaczęło się tworzenie pliku kopii
 let pasekZamkniety = false;  // do następnego uruchomienia
 let kopiaPracuje = false;
+const ZAKLADKI_POWTOREK = { chce: 'Chcę spróbować', dom: 'W domu' };  // „skad” w powtórce; wina go nie mają
 let decyzja = null;        // czeka na odpowiedź przy powtórce
 let adresyPowtorki = [];
 
@@ -297,8 +339,8 @@ function czasKopii() {
 
 function pokazPasekKopii() {
   const od = czasKopii();
-  // Wina i „Chcę spróbować” razem. Pozycja bez daty zmiany liczy się od dodania.
-  const ile = [...karty.map((k) => k.wino), ...pozycjeChce].filter((w) => (w.zmieniono || w.utworzono) > od).length;
+  // Wina, „Chcę spróbować” i butelki razem. Pozycja bez daty zmiany liczy się od dodania.
+  const ile = [...karty.map((k) => k.wino), ...pozycjeChce, ...butelki].filter((w) => (w.zmieniono || w.utworzono) > od).length;
   const wpisy = ile % 10 >= 2 && ile % 10 <= 4 && !(ile % 100 >= 12 && ile % 100 <= 14) ? 'wpisy' : 'wpisów';
   $('pasek-ile').textContent = `${ile} ${wpisy} bez kopii.`;
   $('pasek-kopii').hidden = pasekZamkniety || ile < ILE_BEZ_KOPII;
@@ -357,11 +399,13 @@ async function zapiszKopie() {
   }
 }
 
-function opisWartosci(pole, strona, zListy) {
+function opisWartosci(pole, strona, skad) {
   if (pole === 'zdjecie') {
-    if (!strona.wino.miniatura) return element('span', '', zListy ? 'Bez zdjęcia' : 'brak');
-    const img = element('img', zListy ? 'miniatura z-listy' : 'miniatura');
-    const adres = URL.createObjectURL(new Blob([strona.wino.miniatura.dane], { type: strona.wino.miniatura.typ }));
+    // Miniatura butelki jest mała, a podgląd duży, więc wolimy pełne zdjęcie.
+    const obraz = (skad === 'dom' && strona.zdjecie) || strona.wino.miniatura;
+    if (!obraz) return element('span', '', skad ? 'Bez zdjęcia' : 'brak');
+    const img = element('img', skad ? 'miniatura z-listy' : 'miniatura');
+    const adres = URL.createObjectURL(new Blob([obraz.dane], { type: obraz.typ }));
     adresyPowtorki.push(adres);
     img.src = adres;
     img.alt = 'Etykieta';
@@ -376,11 +420,11 @@ function opisWartosci(pole, strona, zListy) {
 }
 
 // Pokazuje jedną powtórkę. Zwraca 'pomin', 'zastap' albo null (przerwano).
-function zapytaj({ stary, nowy, pola, zListy }, numer, razem) {
+function zapytaj({ stary, nowy, pola, skad }, numer, razem) {
   adresyPowtorki.forEach((a) => URL.revokeObjectURL(a));
   adresyPowtorki = [];
-  $('licznik').textContent = `Powtórka ${numer} z ${razem}` + (zListy ? ' · Chcę spróbować' : '');
-  $('tytul-powtorki').textContent = zListy ? stary.wino.nazwa : `${stary.wino.nazwa}, ${dataPL(stary.wino.data)}`;
+  $('licznik').textContent = `Powtórka ${numer} z ${razem}` + (skad ? ' · ' + ZAKLADKI_POWTOREK[skad] : '');
+  $('tytul-powtorki').textContent = skad ? stary.wino.nazwa : `${stary.wino.nazwa}, ${dataPL(stary.wino.data)}`;
 
   const slowa = pola.map((p) => (NAZWY_POL[p] || p).toLowerCase());
   const ostatnie = slowa.pop();
@@ -390,7 +434,7 @@ function zapytaj({ stary, nowy, pola, zListy }, numer, razem) {
     karta.append(element('h2', '', NAZWY_POL[pole] || pole));
     for (const [gdzie, strona] of [['W aplikacji', stary], ['W kopii', nowy]]) {
       const wiersz = element('div', 'wiersz');
-      wiersz.append(element('span', '', gdzie), opisWartosci(pole, strona, zListy));
+      wiersz.append(element('span', '', gdzie), opisWartosci(pole, strona, skad));
       karta.append(wiersz);
     }
     return karta;
@@ -421,6 +465,7 @@ async function wczytajZPliku() {
 
     const zastapione = [];
     const chceZastapione = [];
+    const butelkiZastapione = [];
     let pominiete = wynik.pominiete;
     if (wynik.rozne.length) {
       pokaz('powtorka');
@@ -428,25 +473,32 @@ async function wczytajZPliku() {
       for (const [i, powtorka] of wynik.rozne.entries()) {
         const co = await zapytaj(powtorka, i + 1, wynik.rozne.length);
         if (!co) { komunikatKopii('Przerwano. Nic się nie zmieniło.'); return; }
-        if (powtorka.zListy) {
-          if (co === 'zastap') chceZastapione.push({ pozycja: powtorka.nowy.wino, zdjecie: powtorka.nowy.zdjecie });
-        } else if (co === 'zastap') zastapione.push(powtorka.nowy);
-        else pominiete++;
+        const { skad, nowy } = powtorka;
+        if (co === 'pomin') pominiete++;  // także pozycja z „Chcę spróbować” i butelka
+        else if (skad === 'chce') chceZastapione.push({ pozycja: nowy.wino, zdjecie: nowy.zdjecie });
+        else if (skad === 'dom') butelkiZastapione.push({ butelka: nowy.wino, zdjecie: nowy.zdjecie });
+        else zastapione.push(nowy);
       }
       pokaz('ustawienia');
       history.back();
       komunikatKopii('Zapisuję…');
     }
 
-    await Baza.scal({ nowe: wynik.nowe, zastapione, wlasne: wynik.wlasne, chce: [...wynik.chce, ...wynik.zdjeciaChce], chceZastapione });
+    await Baza.scal({
+      nowe: wynik.nowe, zastapione, wlasne: wynik.wlasne, chce: [...wynik.chce, ...wynik.zdjeciaChce], chceZastapione,
+      butelki: wynik.butelki, butelkiZastapione,
+    });
     if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
     wlasne = await Baza.wlasne();
     await pokazListe();
     await pokazChce();
+    await pokazDom();
     const naListe = wynik.chce.length ? ` Na listę „Chcę spróbować”: ${wynik.chce.length}.` : '';
     const zmienione = chceZastapione.length ? ` Zastąpione na liście „Chcę spróbować”: ${chceZastapione.length}.` : '';
     const zdjecia = wynik.zdjeciaChce.length ? ` Dodane zdjęcia na liście „Chcę spróbować”: ${wynik.zdjeciaChce.length}.` : '';
-    komunikatKopii(`Wczytano kopię. Dodane: ${wynik.nowe.length}. Zastąpione: ${zastapione.length}. Pominięte: ${pominiete}.${naListe}${zmienione}${zdjecia}`);
+    const doDomu = wynik.butelki.length ? ` Do „W domu”: ${wynik.butelki.length} (${sumaSztuk(wynik.butelki.map((b) => b.butelka))} szt.).` : '';
+    const zmienioneWDomu = butelkiZastapione.length ? ` Zastąpione w „W domu”: ${butelkiZastapione.length}.` : '';
+    komunikatKopii(`Wczytano kopię. Dodane: ${wynik.nowe.length}. Zastąpione: ${zastapione.length}. Pominięte: ${pominiete}.${naListe}${zmienione}${zdjecia}${doDomu}${zmienioneWDomu}`);
   } catch (blad) {
     console.error(blad);
     const powod = blad instanceof Kopia.ZlyPlik ? blad.message

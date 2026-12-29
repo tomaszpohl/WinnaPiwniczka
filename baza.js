@@ -8,6 +8,28 @@ const Baza = (() => {
   const WERSJA = 2;
   let polaczenie = null;
 
+  // Butelki „W domu” leżą w magazynie „zdjecia” (decyzje.md, wariant 1.3): baza zostaje w wersji 2, więc v2.0
+  // nadal ją otwiera, nie widzi butelek i ich nie rusza, a w swojej kopii zapisuje je razem ze zdjęciami.
+  // Rekord butelki: { id: 'butelka-…', typ, dane: pusty bufor, butelka: { id, nazwa, sztuk, … } }.
+  // „typ” i „dane” są po to, żeby v2.0 umiała go zapisać i wczytać. Zdjęcie butelki to osobny rekord 'etykieta-butelka-…'.
+  // Numery wpisów i pozycji to same UUID, więc nigdy nie zaczynają się tak jak numer butelki.
+  const PRZEDROSTEK = 'butelka-';
+  const BUTELKI = IDBKeyRange.bound(PRZEDROSTEK, PRZEDROSTEK + '\uffff');
+  const numerEtykiety = (id) => 'etykieta-' + id;
+  const rekordButelki = (butelka) => ({ id: butelka.id, typ: 'image/jpeg', dane: new ArrayBuffer(0), butelka });
+  // Puste pola, które przy zwiększaniu liczby sztuk uzupełnia dodawana butelka.
+  const DO_UZUPELNIENIA = ['rocznik', 'cena', 'miejsce', 'notatka', 'wpisId'];
+
+  function wstawButelke(zdjecia, butelka, zdjecie) {
+    zdjecia.put(rekordButelki(butelka));
+    if (zdjecie) zdjecia.put({ ...zdjecie, id: numerEtykiety(butelka.id) });
+  }
+
+  function skasujButelke(zdjecia, id) {
+    zdjecia.delete(id);
+    zdjecia.delete(numerEtykiety(id));
+  }
+
   function otworz() {
     if (polaczenie) return polaczenie;
     polaczenie = new Promise((dobrze, zle) => {
@@ -42,7 +64,7 @@ const Baza = (() => {
       let wynik;
       t.oncomplete = () => dobrze(wynik && wynik.result);
       t.onerror = () => zle(t.error);
-      t.onabort = () => zle(t.error);
+      t.onabort = () => zle(t.error || new Error('Zapis przerwany'));
       try {
         wynik = praca(t);
       } catch (blad) {
@@ -55,7 +77,45 @@ const Baza = (() => {
   return {
     wina: () => transakcja(['wina'], 'readonly', (t) => t.objectStore('wina').getAll()),
     wlasne: () => transakcja(['wlasne'], 'readonly', (t) => t.objectStore('wlasne').getAll()),
-    zdjecia: () => transakcja(['zdjecia'], 'readonly', (t) => t.objectStore('zdjecia').getAll()),
+    // Same zdjęcia, bez butelek.
+    zdjecia: async () => (await transakcja(['zdjecia'], 'readonly', (t) => t.objectStore('zdjecia').getAll())).filter((z) => !z.butelka),
+    numerEtykiety,
+    jestNumeremButelki: (id) => typeof id === 'string' && id.length > PRZEDROSTEK.length && id.startsWith(PRZEDROSTEK),
+    nowyNumerButelki: () => PRZEDROSTEK + nowyNumer(),
+    butelki: async () => (await transakcja(['zdjecia'], 'readonly', (t) => t.objectStore('zdjecia').getAll(BUTELKI))).map((r) => r.butelka),
+    async butelka(id) {
+      const rekord = await transakcja(['zdjecia'], 'readonly', (t) => t.objectStore('zdjecia').get(id));
+      return rekord && rekord.butelka;
+    },
+    // Nowa albo poprawiona butelka. zdjecie = null: bez zmian. chceId: pozycja, która znika przy „Kupiłem”.
+    zapiszButelke: (butelka, zdjecie, chceId) => transakcja(['zdjecia', 'chce'], 'readwrite', (t) => {
+      const zdjecia = t.objectStore('zdjecia');
+      wstawButelke(zdjecia, butelka, zdjecie);
+      if (!chceId) return;
+      t.objectStore('chce').delete(chceId);
+      zdjecia.delete(chceId);
+    }),
+    // „Zwiększ do … szt.”: zostają dane butelki o numerze „id”, a „nowa” uzupełnia tylko puste pola i brakujące zdjęcie.
+    // Przy edycji „nowa” jest już zapisana, więc po połączeniu znika.
+    zwiekszButelke: (id, nowa, zdjecie, chceId, teraz) => transakcja(['zdjecia', 'chce'], 'readwrite', (t) => {
+      const zdjecia = t.objectStore('zdjecia');
+      const prosba = zdjecia.get(id);
+      prosba.onsuccess = () => {
+        if (!prosba.result) { t.abort(); return; }
+        const stara = prosba.result.butelka;
+        // „dolaczona”: po tym numerze szkic wie, że te sztuki są już doliczone.
+        const razem = { ...stara, sztuk: stara.sztuk + nowa.sztuk, zmieniono: teraz, dolaczona: nowa.id };
+        for (const p of DO_UZUPELNIENIA) if (!razem[p] && nowa[p]) razem[p] = nowa[p];
+        const brakZdjecia = !stara.miniatura && nowa.miniatura;
+        if (brakZdjecia) Object.assign(razem, { miniatura: nowa.miniatura, zdjecieId: zdjecie ? numerEtykiety(id) : null });
+        skasujButelke(zdjecia, nowa.id);
+        wstawButelke(zdjecia, razem, brakZdjecia ? zdjecie : null);
+        if (!chceId) return;
+        t.objectStore('chce').delete(chceId);
+        zdjecia.delete(chceId);
+      };
+    }),
+    usunButelke: (id) => transakcja(['zdjecia'], 'readwrite', (t) => skasujButelke(t.objectStore('zdjecia'), id)),
     chce: () => transakcja(['chce'], 'readonly', (t) => t.objectStore('chce').getAll()),
     chcePozycja: (id) => transakcja(['chce'], 'readonly', (t) => t.objectStore('chce').get(id)),
     // Zdjęcie pozycji leży w „zdjecia” pod numerem pozycji, a zdjęcie wpisu pod numerem wpisu.
@@ -88,7 +148,7 @@ const Baza = (() => {
       if (wino.zdjecieId) t.objectStore('zdjecia').delete(wino.zdjecieId);
     }),
     // Wynik wczytania kopii: jedna transakcja, więc wszystko albo nic.
-    scal: ({ nowe, zastapione, wlasne, chce, chceZastapione }) => transakcja(['wina', 'zdjecia', 'wlasne', 'chce'], 'readwrite', (t) => {
+    scal: ({ nowe, zastapione, wlasne, chce, chceZastapione, butelki, butelkiZastapione }) => transakcja(['wina', 'zdjecia', 'wlasne', 'chce'], 'readwrite', (t) => {
       const wina = t.objectStore('wina');
       const zdjecia = t.objectStore('zdjecia');
       for (const { wino, zdjecie } of nowe) {
@@ -112,12 +172,30 @@ const Baza = (() => {
         zdjecia.delete(pozycja.id);
         if (zdjecie) zdjecia.put(zdjecie);
       }
+      for (const { butelka, zdjecie } of butelki) wstawButelke(zdjecia, butelka, zdjecie);
+      for (const { butelka, zdjecie } of butelkiZastapione) {
+        skasujButelke(zdjecia, butelka.id);
+        wstawButelke(zdjecia, butelka, zdjecie);
+      }
     }),
     dodajWlasna: (pozycja) => transakcja(['wlasne'], 'readwrite', (t) => { t.objectStore('wlasne').add(pozycja); }),
     // chceId: pozycja z „Chcę spróbować”, która znika razem ze swoim zdjęciem przy zapisie wina.
-    dodajWino: (wino, zdjecie, chceId) => transakcja(['wina', 'zdjecia', 'chce'], 'readwrite', (t) => {
+    // butelkaId: „Otwieram”. Wpis i zmniejszenie liczby sztuk zapisują się razem albo wcale. Po ostatniej sztuce butelka znika.
+    // Drugi zapis tego samego wpisu nie przejdzie („add”), więc nie odejmie drugiej sztuki.
+    dodajWino: (wino, zdjecie, chceId, butelkaId) => transakcja(['wina', 'zdjecia', 'chce'], 'readwrite', (t) => {
       t.objectStore('wina').add(wino);
       if (zdjecie) t.objectStore('zdjecia').add(zdjecie);
+      if (butelkaId) {
+        const zdjecia = t.objectStore('zdjecia');
+        const prosba = zdjecia.get(butelkaId);
+        prosba.onsuccess = () => {
+          if (!prosba.result) return;  // butelkę usunięto w międzyczasie: wpis i tak się zapisuje
+          const { butelka } = prosba.result;
+          // Bez zmiany „zmieniono”: do przypomnienia o kopii liczy się tylko nowy wpis.
+          if (butelka.sztuk > 1) wstawButelke(zdjecia, { ...butelka, sztuk: butelka.sztuk - 1 });
+          else skasujButelke(zdjecia, butelkaId);
+        };
+      }
       if (!chceId) return;
       t.objectStore('chce').delete(chceId);
       t.objectStore('zdjecia').delete(chceId);

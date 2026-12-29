@@ -353,9 +353,14 @@ legend { padding: 0; margin-bottom: 6px; font-size: 14px; color: var(--szary); }
 .odnosnik { display: flex; align-items: center; justify-content: center; text-align: center; text-decoration: none; }
 a.obrys-zloty { min-height: 52px; border-radius: 26px; font-size: 16px; }
 
-/* Zakładki i lista „Chcę spróbować” (D1–D4) */
-.zakladki { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; background: var(--karta); border-radius: 26px; padding: 4px; }
-.zakladki button { min-height: 44px; border: 0; border-radius: 22px; background: none; font-size: 16px; }
+/* Zakładki i lista „Chcę spróbować” (D1–D7) */
+.zakladki { display: flex; gap: 4px; background: var(--karta); border-radius: 24px; padding: 4px; }
+.zakladki button { flex: 1 1 auto; min-width: 0; min-height: 60px; border: 0; border-radius: 20px; background: none; padding: 0; font-size: 13px; white-space: nowrap; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; }
+.zakladki svg { display: block; }
+.z-ikona { position: relative; display: block; height: 24px; }
+/* Liczba sztuk przy ikonie domu, także 0. */
+.z-ikona b { position: absolute; left: 18px; top: -6px; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; background: var(--zloto); color: var(--na-zlocie); }
+.zakladki button[aria-current] .z-ikona b { background: var(--na-zlocie); color: var(--zloto); }
 .zakladki button[aria-current] { background: var(--zloto); color: var(--na-zlocie); font-weight: 600; }
 .chce { background: var(--karta); border-radius: 20px; padding: 14px; display: flex; flex-direction: column; gap: 12px; overflow-wrap: anywhere; }
 .chce b { display: block; font-size: 18px; }
@@ -366,6 +371,7 @@ a.obrys-zloty { min-height: 52px; border-radius: 26px; font-size: 16px; }
 .chce-przyciski { display: flex; gap: 8px; }
 .chce-przyciski button { flex: 1 1 auto; padding: 0 8px; min-height: 48px; border: 1px solid var(--obrys); border-radius: 24px; background: none; font-size: 16px; font-weight: 700; }
 .chce-przyciski button:first-child { flex-grow: 2; border-color: var(--zloto); background: var(--zloto); color: var(--na-zlocie); }
+.chce-przyciski button:nth-child(2) { border: 2px solid var(--zloto); color: var(--zloto); }
 .chce-gora { align-items: stretch; }
 .chce-gora .rosnie, #chce-notatka { flex: 1 0 auto; }
 #chce-form { gap: 16px; }
@@ -426,7 +432,7 @@ a.obrys-zloty { min-height: 52px; border-radius: 26px; font-size: 16px; }
 .propozycja-wartosc { font-size: 17px; }
 .propozycja-pole { width: 100%; min-height: 44px; border: 1px solid var(--obrys); border-radius: 10px; background: var(--karta); padding: 8px 10px; font-size: 16px; line-height: 1.35; resize: none; }
 
-/* Zdjęcie na cały ekran (J3). „touch-action: none”: dwa palce powiększają zdjęcie, a nie całą aplikację. */
+/* Zdjęcie na cały ekran (C6). „touch-action: none”: dwa palce powiększają zdjęcie, a nie całą aplikację. */
 .powieksz { display: block; flex: none; border: 0; padding: 0; background: none; }
 .powieksz img { display: block; }
 .okno-zdjecia { position: fixed; top: var(--gora, 0px); left: 0; right: 0; height: var(--wys, 100%); background: #0B0709; display: flex; flex-direction: column; touch-action: none; user-select: none; -webkit-user-select: none; }
@@ -436,3 +442,32 @@ a.obrys-zloty { min-height: 52px; border-radius: 26px; font-size: 16px; }
 .zdjecie-pole img { display: block; width: 100%; height: 100%; object-fit: contain; -webkit-user-drag: none; -webkit-touch-callout: none; }
 .okno-zdjecia .stopka { flex: none; width: 100%; max-width: 560px; margin: 0 auto; gap: 12px; }
 .okno-zdjecia .podpowiedz { font-size: 14px; }
+
+/* „W domu”: karta butelki (I1), formularz (K1, K2, K6), pusta zakładka (K3), okno „To wino już stoi w domu” (K4), „Mam w domu” (K5) */
+.butelka { background: var(--karta); border-radius: 20px; padding: 12px; display: flex; align-items: center; gap: 12px; }
+.butelka-dane { flex: 1; min-width: 0; min-height: 48px; border: 0; background: none; padding: 0; text-align: left; font-size: 16px; display: flex; align-items: center; gap: 12px; }
+.butelka-opis { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; overflow-wrap: anywhere; }
+.butelka-opis b { font-size: 17px; }
+.butelka-rocznik { font-size: 14px; color: var(--szary); }
+.butelka-sztuk { font-size: 15px; font-weight: 700; color: var(--zloto); }
+.butelka-otwieram { flex: none; min-height: 48px; border: 0; border-radius: 24px; background: var(--zloto); color: var(--na-zlocie); padding: 0 14px; font-size: 16px; font-weight: 700; }
+#dom-pusto p { margin: 0; }
+#dom-pusto p + p { margin-top: 8px; font-size: 15px; line-height: 1.45; color: var(--szary); }
+.mam-w-domu { min-height: 52px; border: 2px solid var(--zloto); border-radius: 26px; background: var(--karta); font-size: 16px; font-weight: 700; }
+#but-form textarea { padding: 4px 0; line-height: 1.35; overflow: hidden; }
+#but-form .but-gora { align-items: stretch; }
+.but-sztuki { flex: 1; justify-content: space-between; padding-bottom: 10px; }
+.but-sztuki div { display: flex; align-items: center; gap: 8px; }
+.pole.but-sztuki input { flex: 1; height: 48px; font-size: 22px; font-weight: 700; text-align: center; }
+.but-sztuki button { flex: none; width: 48px; height: 48px; border: 1px solid var(--obrys); border-radius: 24px; background: none; padding: 0; font-size: 24px; font-weight: 700; }
+#but-usun { margin-top: 6px; }
+#but-zniknie { line-height: 1.4; }
+#okno-stoi .okno, #potwierdz-butelke .okno { max-height: 100%; overflow-y: auto; }
+#okno-stoi .okno > *, #potwierdz-butelke .okno > * { flex: none; }
+#potwierdz-butelke h2 { overflow-wrap: anywhere; }
+.stoi-wino { display: flex; align-items: center; gap: 14px; }
+.stoi-wino div { min-width: 0; overflow-wrap: anywhere; }
+.stoi-wino b { display: block; font-size: 18px; }
+.stoi-wino span { font-size: 14px; color: var(--szary); }
+.okno #stoi-ile { color: var(--tekst); }
+.okno p.stoi-uwaga { font-size: 15px; }

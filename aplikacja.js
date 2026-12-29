@@ -77,6 +77,7 @@ function pokaz(nazwa) {
   $('ekran-ustawienia').hidden = nazwa !== 'ustawienia';
   $('ekran-powtorka').hidden = nazwa !== 'powtorka';
   $('ekran-chce-dodaj').hidden = nazwa !== 'chce-dodaj';
+  $('ekran-butelka').hidden = nazwa !== 'butelka';
 }
 
 /* ---------- lista win ---------- */
@@ -456,8 +457,8 @@ async function usun() {
 /* ---------- formularz ---------- */
 
 // Bez argumentów: nowe wino. edytowany: { wino, zdjecie }. zListy: { pozycja, zdjecie, miniatura } dla „Spróbowałem”.
-// ponownie: { wino, zdjecie } dla „Piję ponownie”. szkic: formularz przywrócony po zamknięciu aplikacji.
-function otworzFormularz({ edytowany = null, zListy = null, ponownie = null, szkic = null } = {}) {
+// zDomu: { butelka, zrodlo, skad, zdjecie, miniatura } dla „Otwieram”. ponownie: { wino, zdjecie } dla „Piję ponownie”. szkic: formularz przywrócony po zamknięciu aplikacji.
+function otworzFormularz({ edytowany = null, zListy = null, zDomu = null, ponownie = null, szkic = null } = {}) {
   const w = edytowany && edytowany.wino;
   wpis = {
     id: w ? w.id : nowyNumer(), oryginal: w || null,
@@ -468,6 +469,8 @@ function otworzFormularz({ edytowany = null, zListy = null, ponownie = null, szk
     noweZdjecie: 0, numerZdjecia: 0, czytaZdjecie: false,
     chceId: zListy ? zListy.pozycja.id : null,
     chceZdjecie: Boolean(zListy && zListy.miniatura),  // zdjęcie też przyszło z listy
+    butelkaId: zDomu ? zDomu.butelka.id : null,  // „Otwieram”: ta butelka traci sztukę przy zapisie
+    butelkaSkad: zDomu ? zDomu.skad : '',  // co z wpisem, z którego pochodzi butelka
     zrodloId: ponownie ? ponownie.wino.id : null,  // „Piję ponownie”: skąd są dane
     sprawdzRocznik: false,
     szkicJest: false, szkicZawsze: false, szkicZdjecie: 0,
@@ -482,6 +485,7 @@ function otworzFormularz({ edytowany = null, zListy = null, ponownie = null, szk
     przejmijZdjecie(zListy.zdjecie);
   }
   if (ponownie) przeniesDane(ponownie);
+  if (zDomu) przeniesButelke(zDomu);
   wpis.stanPoczatkowy = stan();
   if (szkic) wypelnijZeSzkicu(szkic);
   pokazInformacje(Boolean(szkic));
@@ -512,7 +516,15 @@ function przeniesDane({ wino, zdjecie }) {
   przejmijZdjecie(zdjecie);
 }
 
-// Nowy wpis dostaje własną kopię zdjęcia. Wspólne dla „Piję ponownie” i „Spróbowałem”.
+// Nazwa, rocznik i to, co wpisano przy zakupie, są zawsze z butelki. Reszta z wpisu, z którego pochodzi.
+function przeniesButelke({ butelka, zrodlo, zdjecie, miniatura }) {
+  if (zrodlo) przeniesDane({ wino: zrodlo, zdjecie: null });
+  for (const p of ['nazwa', 'rocznik', 'cena', 'miejsce', 'notatka']) $(p).value = butelka[p] || '';
+  wpis.miniatura = miniatura;
+  przejmijZdjecie(zdjecie);
+}
+
+// Nowy wpis dostaje własną kopię zdjęcia. Wspólne dla „Piję ponownie”, „Spróbowałem” i „Otwieram”.
 function przejmijZdjecie(zdjecie) {
   if (!zdjecie) return;
   wpis.zdjecie = zdjecie;
@@ -535,6 +547,7 @@ function pokazInformacje(zeSzkicu) {
   const teksty = [
     zeSzkicu && 'Przywrócono niezapisany wpis.',
     wpis.chceId && (wpis.chceZdjecie ? 'Nazwa, notatka i zdjęcie' : 'Nazwa i notatka') + ' przeniesione z listy. Po zapisaniu wino zniknie z „Chcę spróbować”. Po „Anuluj” zostanie na liście.',
+    wpis.butelkaId && opisOtwierania(wpis),
     wpis.zrodloId && 'Dane wina i zdjęcie przeniesione z wcześniejszego wpisu. Tamten wpis się nie zmieni.',
   ].filter(Boolean);
   $('informacja').textContent = teksty.join(' ');
@@ -808,7 +821,7 @@ function pokazZdjecie() {
   $('z-opisu').hidden = !obraz;
 }
 
-// przedrostek: '' to formularz wina, 'chce-' to „Chcę spróbować”.
+// przedrostek: '' to formularz wina, 'chce-' to „Chcę spróbować”, 'but-' to butelka.
 function pokazPodglad(przedrostek, obraz) {
   const podglad = $(przedrostek + 'foto-podglad');
   if (podglad.src) URL.revokeObjectURL(podglad.src);
@@ -904,7 +917,7 @@ async function zapisz(e) {
 
   try {
     if (stary) await Baza.zmienWino(wino, zdjecie, stary.zdjecieId);
-    else await Baza.dodajWino(wino, zdjecie, wpis.chceId);
+    else await Baza.dodajWino(wino, zdjecie, wpis.chceId, wpis.butelkaId);
   } catch (blad) {
     console.error(blad);
     zapisuje = false;
@@ -924,8 +937,8 @@ async function zapisz(e) {
   // Nowe wino ma być od razu widoczne na liście.
   if (!stary) pokazWszystko();
   try { await pokazListe(); } catch (blad) { console.error(blad); }
-  if (wpis.chceId) {
-    try { await pokazChce(); } catch (blad) { console.error(blad); }
+  if (wpis.chceId || wpis.butelkaId) {
+    try { await pokazChce(); await pokazDom(); } catch (blad) { console.error(blad); }
     zapisuje = false;
     pokazZapisaneZListy(wino, zdjecie);
     return;
@@ -945,7 +958,7 @@ async function zapisz(e) {
   if (!stary) $('lista').parentElement.scrollTop = 0;
 }
 
-// Po „Spróbowałem” pokazujemy szczegóły nowego wpisu (C1), a „Lista” wraca do „Moich win”.
+// Po „Spróbowałem” i „Otwieram” pokazujemy szczegóły nowego wpisu (C1), a „Lista” wraca do „Moich win”.
 function pokazZapisaneZListy(wino, zdjecie) {
   $('odrzuc').hidden = true;
   wpis = null;
@@ -970,7 +983,8 @@ function zamknijFormularz() {
   $('odrzuc').hidden = true;
   usunSzkic();
   wpis = null;
-  pokaz(cel);
+  if (cel === 'lista') pokazListeZakladki();
+  else pokaz(cel);
   if (!pozaFormularzem) {
     history.back();
     return;
@@ -1009,6 +1023,7 @@ window.addEventListener('popstate', (e) => {
   if (zdjecieWstecz(cel)) return;
   if (kopiaWstecz(cel)) return;
   if (chceWstecz(cel)) return;
+  if (butelkaWstecz(cel)) return;
   if (wybierane) {
     zamknijFiltry();
     if (cel === 'lista') return;
@@ -1047,7 +1062,7 @@ window.addEventListener('popstate', (e) => {
 
 // Odświeżenie lub zamknięcie karty z niezapisanym wpisem.
 window.addEventListener('beforeunload', (e) => {
-  if ((wpis && wypelniony()) || chceWypelnione()) { e.preventDefault(); e.returnValue = ''; }
+  if ((wpis && wypelniony()) || chceWypelnione() || butelkaZmieniona()) { e.preventDefault(); e.returnValue = ''; }
 });
 
 /* ---------- listy: kraj, region, szczepy ---------- */
@@ -1241,16 +1256,18 @@ async function start() {
   $('usun-nie').addEventListener('click', () => { $('potwierdz-usuniecie').hidden = true; });
   $('anuluj').addEventListener('click', anuluj);
   $('form').addEventListener('submit', zapisz);
-  // To samo pytanie „Odrzucić zmiany?” dla wpisu i dla nowej pozycji na liście.
+  // To samo pytanie „Odrzucić zmiany?” dla wpisu, pozycji na liście i butelki.
   $('odrzuc-tak').addEventListener('click', () => {
     if (ekran === 'chce-dodaj') {
       if (doOtwarciaChce) przejdzZChce();
       else zamknijDodawanieChce();
     }
+    else if (ekran === 'butelka') zamknijButelke();
     else if (doOtwarcia) przejdzDoWpisu();
     else zamknijFormularz();
   });
   $('odrzuc-nie').addEventListener('click', () => {
+    if (ekran === 'butelka') { $('odrzuc').hidden = true; return; }
     if (ekran !== 'chce-dodaj') { wrocDoEdycji(); return; }
     doOtwarciaChce = null;
     $('odrzuc').hidden = true;
@@ -1285,7 +1302,7 @@ async function start() {
   }
   // Enter w polu nie zapisuje wpisu przez przypadek, tylko chowa klawiaturę.
   document.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter' && e.target.matches('input, #chce-nazwa')) { e.preventDefault(); e.target.blur(); }
+    if (e.key === 'Enter' && e.target.matches('input, #chce-nazwa, .jedna-linia')) { e.preventDefault(); e.target.blur(); }
   });
 
   document.querySelectorAll('.otworz').forEach((p) => {
@@ -1304,6 +1321,7 @@ async function start() {
 
   przygotujKopie();
   przygotujChce();
+  przygotujDom();
   przygotujOpis();
   przygotujZdjecie();
   // Offline. Nowa wersja włącza się po całkowitym zamknięciu i ponownym otwarciu.
@@ -1313,10 +1331,12 @@ async function start() {
     wlasne = await Baza.wlasne();
     await pokazListe();
     await pokazChce();
-    for (const id of ['dodaj', 'z-wina', 'z-chce', 'chce-dodaj']) $(id).disabled = false;
+    await pokazDom();
+    for (const id of ['dodaj', 'z-wina', 'z-chce', 'z-dom', 'chce-dodaj', 'dom-dodaj']) $(id).disabled = false;
     $('ustawienia').disabled = false;
     try { await przywrocSzkic(); } catch (blad) { console.error(blad); }
     try { await przywrocSzkicChce(); } catch (blad) { console.error(blad); }
+    try { await przywrocSzkicButelki(); } catch (blad) { console.error(blad); }
   } catch (blad) {
     console.error(blad);
     $('blad-bazy').textContent = 'Nie można otworzyć zapisu na telefonie. Sprawdź, czy to nie tryb prywatny.';

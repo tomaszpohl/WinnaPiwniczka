@@ -192,7 +192,7 @@ test.describe('zły plik jest odrzucany w całości', () => {
   });
 });
 
-for (const wersja of ['v1.3', 'v1.5', 'v1.6', 'v1.8', 'v1.9']) {
+for (const wersja of ['v1.3', 'v1.5', 'v1.6', 'v1.8', 'v1.9', 'v2.0']) {
   test(`kopia z ${wersja} wczytuje się w obecnej aplikacji`, async ({ page, drugi }) => {
     const stare = (await wstawStareDane(drugi, `baza-${wersja}.json`)).bazy['winna-piwniczka'].magazyny;
     await otworz(page);
@@ -313,7 +313,8 @@ test.describe('zdjęcia w „Chcę spróbować” (Ogólne 46)', () => {
     await wczytajKopie(page, plik(okrojone));
     await expect(page.locator('#roznice')).toContainText('Różnice: zdjęcie.');
     await page.click('#pomin');
-    await expect(komunikat(page)).toHaveText('Wczytano kopię. Dodane: 0. Zastąpione: 0. Pominięte: 1.');
+    // Od v2.1 „Pomiń” przy pozycji z listy też się liczy (Ogólne 52).
+    await expect(komunikat(page)).toHaveText('Wczytano kopię. Dodane: 0. Zastąpione: 0. Pominięte: 2.');
     await porownajBazy(page, wzor);
 
     await otworz(drugi);
@@ -460,7 +461,7 @@ test.describe('różnice w „Chcę spróbować” przy wczytaniu (Ogólne 48)',
         await page.click('#zastap');
       }
     }
-    await expect(komunikat(page)).toHaveText('Wczytano kopię. Dodane: 0. Zastąpione: 0. Pominięte: 1. Zastąpione na liście „Chcę spróbować”: 1.');
+    await expect(komunikat(page)).toHaveText('Wczytano kopię. Dodane: 0. Zastąpione: 0. Pominięte: 2. Zastąpione na liście „Chcę spróbować”: 1.');
     const po = (await stanBazy(page)).magazyny;
     const wedlug = (stan, nazwa) => stan.chce.find((p) => p.nazwa === nazwa);
     expect(wedlug(po, 'Szary Zając 2020')).toEqual(wedlug(przed, 'Szary Zając 2020'));

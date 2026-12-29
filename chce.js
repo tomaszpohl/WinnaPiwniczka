@@ -1,7 +1,7 @@
 // Lista „Chcę spróbować”: karty, dodawanie, edycja i usuwanie.
 'use strict';
 
-let zakladka = 'wina';   // 'wina' albo 'chce'; nie trafia do historii przeglądarki
+let zakladka = 'wina';   // 'wina', 'chce' albo 'dom'; nie trafia do historii przeglądarki
 let usuwana = null;      // pozycja, o której usunięcie pytamy
 let chceZajete = false;  // trwa zapis albo usuwanie
 let nowaChce = null;     // otwarty formularz: dodawanie albo edycja (wtedy ma „oryginal”)
@@ -13,17 +13,14 @@ let zegarSzkicuChce = 0;
 
 function ustawZakladke(nazwa) {
   zakladka = nazwa;
-  const chce = nazwa === 'chce';
-  $('widok-wina').hidden = chce;
-  $('widok-chce').hidden = !chce;
-  $('dodaj').hidden = chce;
-  $('chce-dodaj').hidden = !chce;
-  $('szukanie').hidden = chce || karty.length === 0;
-  $('ustawienia').hidden = chce;
-  for (const [id, wybrana] of [['z-wina', !chce], ['z-chce', chce]]) {
-    if (wybrana) $(id).setAttribute('aria-current', 'page');
-    else $(id).removeAttribute('aria-current');
+  for (const [ta, dodaj] of [['wina', 'dodaj'], ['chce', 'chce-dodaj'], ['dom', 'dom-dodaj']]) {
+    $('widok-' + ta).hidden = nazwa !== ta;
+    $(dodaj).hidden = nazwa !== ta;
+    if (nazwa === ta) $('z-' + ta).setAttribute('aria-current', 'page');
+    else $('z-' + ta).removeAttribute('aria-current');
   }
+  $('szukanie').hidden = nazwa !== 'wina' || karty.length === 0;
+  $('ustawienia').hidden = nazwa !== 'wina';
 }
 
 async function pokazChce() {
@@ -46,6 +43,7 @@ function kartaChce(pozycja) {
   const przyciski = element('div', 'chce-przyciski');
   for (const [napis, akcja] of [
     ['Spróbowałem', () => sprobowalem(pozycja)],
+    ['Kupiłem', () => { if (!usuwana) kupilem(pozycja); }],
     ['Edytuj', () => edytujChce(pozycja)],
   ]) {
     const p = element('button', '', napis);
@@ -89,7 +87,7 @@ async function sprobowalem(pozycja) {
   }
 }
 
-/* ---------- formularz: dodawanie (D2) i edycja (J1) ---------- */
+/* ---------- formularz: dodawanie (D2) i edycja (D6) ---------- */
 
 // Czy jest co odrzucić. Przy edycji liczy się tylko to, co różni się od zapisanej pozycji.
 function chceWypelnione() {
@@ -163,10 +161,12 @@ function wypelnijChce(szkic, oryginal, obecneZdjecie) {
 }
 
 // Pole nazwy i notatki rośnie razem z tekstem, więc nic nie jest ucięte.
-function dopasujPolaChce(pisane = null) {
-  const form = $('chce-form');
+const dopasujPolaChce = (pisane = null) => dopasujPola($('chce-form'), ['chce-nazwa', 'chce-notatka'], pisane);
+
+// Wspólne z formularzem butelki. pisane: pole, w którym właściciel właśnie pisze.
+function dopasujPola(form, pola, pisane) {
   const przewiniecie = form.scrollTop;
-  for (const id of ['chce-nazwa', 'chce-notatka']) {
+  for (const id of pola) {
     $(id).style.minHeight = '0';
     $(id).style.minHeight = $(id).scrollHeight + 'px';
   }
@@ -178,8 +178,7 @@ function dopasujPolaChce(pisane = null) {
 }
 
 // Nazwa ma kilka linii na ekranie, ale jest jednym wierszem tekstu.
-function wpisanoNazweChce(e) {
-  const pole = $('chce-nazwa');
+function jednaLinia(pole, e) {
   const enter = e.inputType === 'insertLineBreak' || e.inputType === 'insertParagraph';
   if (/[\r\n]/.test(pole.value)) {
     const bezLinii = (t) => t.replace(/[\r\n]+/g, enter ? '' : ' ');
@@ -188,11 +187,15 @@ function wpisanoNazweChce(e) {
     pole.setSelectionRange(kursor, kursor);
   }
   if (enter) pole.blur();
+}
+
+function wpisanoNazweChce(e) {
+  jednaLinia($('chce-nazwa'), e);
   czyscBladChce();
   pokazMaszChce();
 }
 
-/* ---------- podpowiedź przy nazwie (J2) ---------- */
+/* ---------- podpowiedź przy nazwie (D7) ---------- */
 
 // Zasady jak w „To wino już masz”, w dwóch grupach. Edytowanej pozycji nie pokazujemy.
 function pokazMaszChce() {

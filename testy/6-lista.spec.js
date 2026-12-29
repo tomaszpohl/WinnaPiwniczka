@@ -315,7 +315,7 @@ test.describe('zdjęcie w „Chcę spróbować” (Ogólne 46)', () => {
         strona: document.documentElement.scrollWidth,
       };
     });
-    expect(wymiary).toEqual({ obok: true, wysokosci: [48, 48], miesciSie: true, strona: 360 });
+    expect(wymiary).toEqual({ obok: true, wysokosci: [48, 48, 48], miesciSie: true, strona: 360 });
   });
 
   test('„Spróbowałem”: po „Anuluj” zdjęcie zostaje na liście, po zapisie jest tylko we wpisie', async ({ page }) => {

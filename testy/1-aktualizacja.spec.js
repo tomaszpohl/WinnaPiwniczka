@@ -4,7 +4,7 @@ const {
   edytujPozycje, test, expect, otworz, stanBazy, wino, wstawStareDane, etykieta, widacObraz, rozwin, naLiscie, otworzWpis, polaSzczegolow, dodajWino,
 } = require('./pomoc');
 
-for (const wersja of ['v1.3', 'v1.5', 'v1.6', 'v1.8', 'v1.9']) {
+for (const wersja of ['v1.3', 'v1.5', 'v1.6', 'v1.8', 'v1.9', 'v2.0']) {
   test.describe('dane z ' + wersja, () => {
     let stare;
     test.beforeEach(async ({ page }) => {
@@ -15,7 +15,7 @@ for (const wersja of ['v1.3', 'v1.5', 'v1.6', 'v1.8', 'v1.9']) {
     test('po aktualizacji nic nie znika i nic się nie zmienia', async ({ page }) => {
       const teraz = await stanBazy(page);
       expect(stare.magazyny.wina).toHaveLength(3);
-      expect(stare.magazyny.zdjecia).toHaveLength(wersja === 'v1.9' ? 3 : 2);  // od v1.9 także zdjęcie z listy
+      expect(stare.magazyny.zdjecia).toHaveLength(['v1.9', 'v2.0'].includes(wersja) ? 3 : 2);  // od v1.9 także zdjęcie z listy
       for (const [magazyn, rekordy] of Object.entries(stare.magazyny)) expect(teraz.magazyny[magazyn], magazyn).toEqual(rekordy);
       expect(teraz.wersja).toBeGreaterThanOrEqual(stare.wersja);
     });
@@ -71,7 +71,7 @@ for (const wersja of ['v1.3', 'v1.5', 'v1.6', 'v1.8', 'v1.9']) {
   });
 }
 
-for (const wersja of ['v1.6', 'v1.8', 'v1.9']) test(`szkic z ${wersja} wraca po aktualizacji i można go zapisać`, async ({ page }) => {
+for (const wersja of ['v1.6', 'v1.8', 'v1.9', 'v2.0']) test(`szkic z ${wersja} wraca po aktualizacji i można go zapisać`, async ({ page }) => {
   await wstawStareDane(page, `szkic-${wersja}.json`);
   await otworz(page);
   await expect(page.locator('#ekran-form')).toBeVisible();
@@ -84,8 +84,8 @@ for (const wersja of ['v1.6', 'v1.8', 'v1.9']) test(`szkic z ${wersja} wraca po 
   expect(await naLiscie(page)).toHaveLength(4);
 });
 
-test('szkic pozycji z v1.9 wraca jako nowa pozycja i można go zapisać', async ({ page }) => {
-  await wstawStareDane(page, 'szkic-chce-v1.9.json');
+for (const wersja of ['v1.9', 'v2.0']) test(`szkic pozycji z ${wersja} wraca jako nowa pozycja i można go zapisać`, async ({ page }) => {
+  await wstawStareDane(page, `szkic-chce-${wersja}.json`);
   await otworz(page);
   await expect(page.locator('#tytul-chce')).toHaveText('Chcę spróbować');
   await expect(page.locator('#chce-informacja')).toHaveText('Przywrócono niezapisaną pozycję.');

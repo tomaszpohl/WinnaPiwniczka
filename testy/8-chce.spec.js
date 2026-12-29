@@ -203,15 +203,15 @@ test.describe('edycja (Ogólne 48)', () => {
       await page.setViewportSize({ width, height: 844 });
       const karty = await page.locator('#chce-lista li').evaluateAll((lista) => lista.map((li) => {
         const r = (x) => x.getBoundingClientRect();
-        const [a, b] = [...li.querySelectorAll('.chce-przyciski button')].map(r);
+        const [a, k, b] = [...li.querySelectorAll('.chce-przyciski button')].map(r);
         const tresc = r(li.querySelector('.chce-tresc') || li.firstElementChild);
         return {
-          rzad: a.top === b.top, pod: a.top >= tresc.bottom, szerszy: a.width > b.width, wysokosc: [a.height, b.height],
+          rzad: a.top === b.top && a.top === k.top && a.right < k.left && k.right < b.left, pod: a.top >= tresc.bottom, szerszy: a.width > b.width, wysokosc: [a.height, k.height, b.height],
           pelna: Math.round(r(li).right - b.right) === 14 && Math.round(a.left - r(li).left) === 14,
           napisy: [...li.querySelectorAll('.chce-przyciski button')].map((p) => p.textContent),
         };
       }));
-      const wzor = { rzad: true, pod: true, szerszy: true, wysokosc: [48, 48], pelna: true, napisy: ['Spróbowałem', 'Edytuj'] };
+      const wzor = { rzad: true, pod: true, szerszy: true, wysokosc: [48, 48, 48], pelna: true, napisy: ['Spróbowałem', 'Kupiłem', 'Edytuj'] };
       expect(karty).toEqual([wzor, wzor]);
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
     }

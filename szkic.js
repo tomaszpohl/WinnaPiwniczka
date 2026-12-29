@@ -1,6 +1,6 @@
 // Szkic otwartego formularza: przetrwa przejście do Google i zamknięcie aplikacji w tle.
 // Osobna baza, więc zapisane wina zostają nietknięte. Szkic nie trafia do kopii danych.
-// Formularz wina i „Chcę spróbować” mają osobne szkice: każdy zapisuje, czyta i usuwa tylko swój.
+// Formularz wina, „Chcę spróbować” i butelki mają osobne szkice: każdy zapisuje, czyta i usuwa tylko swój.
 'use strict';
 
 const Szkic = (() => {
@@ -35,7 +35,7 @@ const Szkic = (() => {
     return wynik;
   }
 
-  // ktory: '' to formularz wina (tak samo jak od v1.6), 'chce-' to „Chcę spróbować”.
+  // ktory: '' to formularz wina (tak samo jak od v1.6), 'chce-' to „Chcę spróbować”, 'dom-' to butelka „W domu”.
   const dla = (ktory) => ({
     // zdjecie = undefined oznacza: zdjęcie w szkicu bez zmian.
     zapisz: (dane, zdjecie) => wykonaj('readwrite', (m) => {
@@ -49,7 +49,7 @@ const Szkic = (() => {
     usun: () => wykonaj('readwrite', (m) => { m.delete(ktory + 'formularz'); m.delete(ktory + 'zdjecie'); }),
   });
 
-  return { ...dla(''), chce: dla('chce-') };
+  return { ...dla(''), chce: dla('chce-'), dom: dla('dom-') };
 })();
 
 let zegarSzkicu = 0;
@@ -87,7 +87,7 @@ function usunSzkic() {
 }
 
 const POLA_SZKICU = ['id', 'ocena', 'kupie', 'kraj', 'region', 'szczepy', 'kolor', 'rodzaj', 'noweZdjecie',
-  'chceId', 'chceZdjecie', 'zrodloId', 'sprawdzRocznik', 'stanPoczatkowy'];
+  'chceId', 'chceZdjecie', 'butelkaId', 'butelkaSkad', 'zrodloId', 'sprawdzRocznik', 'stanPoczatkowy'];
 
 // Po uruchomieniu: otwiera formularz tak, jak go zostawiono.
 async function przywrocSzkic() {
@@ -106,6 +106,8 @@ async function przywrocSzkic() {
     pokaz('szczegoly');
     history.pushState({ e: 'szczegoly' }, '');
   }
+  // Przerwane „Otwieram”: po „Anuluj” wracamy do „W domu”.
+  if (szkic.butelkaId) ustawZakladke('dom');
   otworzFormularz({ edytowany: szkic.oryginalId && zrodlo ? ogladany : null, szkic });
 }
 

@@ -1,4 +1,4 @@
-// Zdjęcie na cały ekran (J3): ze Szczegółów i z listy „Chcę spróbować”.
+// Zdjęcie na cały ekran (C6): ze Szczegółów i z listy „Chcę spróbować”.
 // Ekran pod spodem zostaje na miejscu, więc po zamknięciu lista jest tam, gdzie była.
 // Powiększa się samo zdjęcie, a nie strona: w CSS okno ma „touch-action: none”.
 'use strict';

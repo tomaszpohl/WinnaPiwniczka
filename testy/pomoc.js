@@ -248,6 +248,62 @@ async function edytujPozycje(strona, nazwa) {
   await expect(strona.locator('#tytul-chce')).toHaveText('Edycja');
 }
 
+/* ---------- „W domu” (od v2.1) ---------- */
+
+const POLA_BUTELKI = ['nazwa', 'sztuk', 'rocznik', 'cena', 'miejsce', 'notatka'];
+
+async function dodajZdjecieButelki(strona, plik) {
+  const przed = await strona.locator('#but-foto-podglad').getAttribute('src');
+  await strona.locator('#but-foto').setInputFiles(plik);
+  await expect(strona.locator('#but-foto-podglad')).toBeVisible();
+  await expect(strona.locator('#but-foto-podglad')).not.toHaveAttribute('src', przed || 'brak');
+  await expect(strona.locator('#but-zapisz')).toBeEnabled();
+}
+
+async function wypelnijButelke(strona, b) {
+  for (const p of POLA_BUTELKI) if (b[p] !== undefined) await strona.fill('#but-' + p, String(b[p]));
+  if (b.zdjecie) await dodajZdjecieButelki(strona, b.zdjecie);
+}
+
+async function dodajButelke(strona, b) {
+  await strona.click('#z-dom');
+  await strona.click('#dom-dodaj');
+  await wypelnijButelke(strona, b);
+  await strona.click('#but-zapisz');
+  await expect(kartaButelki(strona, b.nazwa).first()).toBeVisible();
+}
+
+const kartaButelki = (strona, nazwa) => strona.locator('#dom-lista li').filter({ has: strona.locator(`.butelka-opis b:text-is("${nazwa}")`) });
+
+async function edytujButelke(strona, nazwa) {
+  await kartaButelki(strona, nazwa).locator('.butelka-dane').click();
+  await expect(strona.locator('#tytul-butelki')).toHaveText('Edycja butelki');
+}
+
+async function otwieram(strona, nazwa) {
+  await kartaButelki(strona, nazwa).getByRole('button', { name: 'Otwieram' }).click();
+  await expect(strona.locator('#ekran-form')).toBeVisible();
+}
+
+// Butelki leżą w magazynie „zdjecia” (decyzje.md, wariant 1.3).
+const butelkiZ = (stan) => stan.magazyny.zdjecia.filter((z) => z.butelka).map((z) => z.butelka);
+const butelki = async (strona) => butelkiZ(await stanBazy(strona));
+async function butelka(strona, nazwa) {
+  const pasujace = (await butelki(strona)).filter((b) => b.nazwa === nazwa);
+  expect(pasujace, `butelki „${nazwa}” w bazie`).toHaveLength(1);
+  return pasujace[0];
+}
+
+// Każde zdjęcie ma właściciela, a każdy właściciel ze zdjęciem ma je w bazie.
+async function bezOsieroconychZdjec(strona) {
+  const stan = await stanBazy(strona);
+  const { wina: w, chce, zdjecia } = stan.magazyny;
+  const potrzebne = [...w, ...chce, ...butelkiZ(stan)].map((x) => x.zdjecieId).filter(Boolean).sort();
+  expect(zdjecia.filter((z) => !z.butelka).map((z) => z.id).sort()).toEqual(potrzebne);
+}
+
+const zdjecieO = async (strona, id) => (await stanBazy(strona)).magazyny.zdjecia.find((z) => z.id === id).dane;
+
 /* ---------- lista i szczegóły ---------- */
 
 const karta = (strona, nazwa) => strona.locator('#lista li').filter({ has: strona.locator('.opis b', { hasText: nazwa }) });
@@ -296,5 +352,6 @@ const poNumerze = (rekordy) => [...rekordy].sort((a, b) => (a.id < b.id ? -1 : 1
 module.exports = {
   test, expect, TERAZ, DZIS, przygotujStrone, otworz, otworzPonownie, stanBazy, wina, wino, wstawStareDane, etykieta, dodajZdjecie, dodajZdjecieChce,
   widacObraz, rozwin, ustawOcene, wybierzZListy, wypelnij, noweWino, dodajWino, dodajDoSprobowania, edytujPozycje, karta, naLiscie, otworzWpis,
+  dodajZdjecieButelki, wypelnijButelke, dodajButelke, kartaButelki, edytujButelke, otwieram, butelki, butelkiZ, butelka, bezOsieroconychZdjec, zdjecieO,
   polaSzczegolow, zapiszKopie, wczytajKopie, daneTestowe, poNumerze,
 };

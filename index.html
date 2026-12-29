@@ -10,7 +10,7 @@
   <link rel="icon" href="ikona-192.png">
   <link rel="apple-touch-icon" href="ikona-180.png">
   <meta name="apple-mobile-web-app-title" content="Winna piwniczka">
-  <link rel="stylesheet" href="style.css?v=2.0">
+  <link rel="stylesheet" href="style.css?v=2.1">
 </head>
 <body>
 
@@ -46,10 +46,18 @@
       <p id="chce-pusto" class="pusto" hidden>Lista jest pusta.</p>
       <ul id="chce-lista" class="lista"></ul>
     </div>
+    <div id="widok-dom" class="tresc" hidden>
+      <div id="dom-pusto" class="pusto" hidden>
+        <p>Nie masz butelek w domu.</p>
+        <p>Butelkę dodasz też ze Szczegółów wina i z listy „Chcę spróbować”.</p>
+      </div>
+      <ul id="dom-lista" class="lista"></ul>
+    </div>
     <footer class="stopka z-linia">
       <nav class="zakladki" aria-label="Listy">
-        <button type="button" id="z-wina" aria-current="page" disabled>Moje wina</button>
-        <button type="button" id="z-chce" disabled>Chcę spróbować</button>
+        <button type="button" id="z-wina" aria-current="page" disabled><span class="z-ikona"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3h10v5a5 5 0 0 1-10 0zM12 13v8M8 21h8"></path></svg></span>Moje wina</button>
+        <button type="button" id="z-chce" disabled><span class="z-ikona"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12v18l-6-4.5-6 4.5z"></path></svg></span>Chcę spróbować</button>
+        <button type="button" id="z-dom" aria-label="W domu" disabled><span class="z-ikona"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-8 9 8M5 9.5V21h14V9.5"></path></svg><b id="dom-ile">0</b></span>W domu</button>
       </nav>
       <div id="szukanie" class="szukanie" hidden>
         <input type="search" id="szukaj-wina" aria-label="Szukaj: nazwa, producent, szczep, kraj, region" placeholder="Nazwa, szczep, kraj…" enterkeyhint="search" autocomplete="off">
@@ -57,6 +65,7 @@
       </div>
       <button type="button" id="dodaj" class="glowny" disabled>Dodaj wino</button>
       <button type="button" id="chce-dodaj" class="glowny" disabled hidden>Dodaj do listy</button>
+      <button type="button" id="dom-dodaj" class="glowny" disabled hidden>Dodaj butelkę</button>
     </footer>
   </main>
 
@@ -84,6 +93,7 @@
         <button type="button" id="s-lens" class="pastylka zlota" hidden>Szukaj po zdjęciu</button>
         <button type="button" id="s-ponownie" class="pastylka ciemna">Piję ponownie</button>
       </div>
+      <button type="button" id="s-dom" class="mam-w-domu">Mam w domu</button>
       <p id="s-notatka" class="s-notatka" hidden></p>
       <dl id="s-pola" class="s-pola"></dl>
       <section id="s-inne" class="s-inne" aria-labelledby="tytul-innych" hidden>
@@ -255,6 +265,57 @@
     </footer>
   </section>
 
+  <section id="ekran-butelka" class="ekran" aria-labelledby="tytul-butelki" hidden>
+    <header class="naglowek">
+      <h1 id="tytul-butelki">Butelka w domu</h1>
+      <button type="button" id="but-anuluj" class="tekstowy">Anuluj</button>
+    </header>
+    <form id="but-form" class="tresc na-dole" novalidate autocomplete="off">
+      <p id="but-alert" class="alert" role="alert" hidden></p>
+      <p id="but-informacja" class="informacja" hidden></p>
+      <div class="gora but-gora">
+        <div class="kolumna">
+          <button type="button" id="but-foto-przycisk" class="foto">
+            <img id="but-foto-podglad" alt="" hidden>
+            <svg aria-hidden="true" width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8a2 2 0 0 1 2-2h2.5L9 4h6l1.5 2H19a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><circle cx="12" cy="12.5" r="3.5"></circle></svg>
+            <span id="but-foto-opis">Zrób zdjęcie</span>
+          </button>
+          <button type="button" id="but-foto-galeria" class="galeria">Wybierz z galerii</button>
+          <input type="file" id="but-aparat" accept="image/*" capture="environment" hidden>
+          <input type="file" id="but-foto" accept="image/*" hidden>
+          <p id="but-blad-foto" class="blad" role="alert" hidden>Nie udało się odczytać zdjęcia.</p>
+        </div>
+        <div class="kolumna">
+          <div class="pole" id="but-p-nazwa">
+            <label for="but-nazwa">Nazwa *</label>
+            <textarea id="but-nazwa" rows="1" class="jedna-linia" enterkeyhint="done" aria-describedby="but-b-nazwa"></textarea>
+          </div>
+          <p id="but-b-nazwa" class="blad" hidden>Wpisz nazwę wina.</p>
+          <div class="pole but-sztuki" id="but-p-sztuk">
+            <label for="but-sztuk">Liczba sztuk *</label>
+            <div>
+              <button type="button" id="but-mniej" aria-label="Mniej sztuk">−</button>
+              <input id="but-sztuk" type="text" inputmode="numeric" maxlength="3" aria-describedby="but-b-sztuk">
+              <button type="button" id="but-wiecej" aria-label="Więcej sztuk">+</button>
+            </div>
+          </div>
+          <p id="but-b-sztuk" class="blad" hidden>Wpisz liczbę całkowitą od 1.</p>
+        </div>
+      </div>
+      <div class="pary">
+        <div class="pole"><label for="but-rocznik">Rocznik</label><textarea id="but-rocznik" rows="1" class="jedna-linia" enterkeyhint="done" inputmode="numeric"></textarea></div>
+        <div class="pole"><label for="but-cena">Cena</label><textarea id="but-cena" rows="1" class="jedna-linia" enterkeyhint="done" inputmode="decimal"></textarea></div>
+      </div>
+      <div class="pole"><label for="but-miejsce">Miejsce zakupu</label><textarea id="but-miejsce" rows="1" class="jedna-linia" enterkeyhint="done"></textarea></div>
+      <div class="pole"><label for="but-notatka">Notatka</label><textarea id="but-notatka" rows="2"></textarea></div>
+      <p id="but-zniknie" class="informacja" hidden>Po zapisaniu pozycja zniknie z listy „Chcę spróbować”.</p>
+      <button type="button" id="but-usun" class="usun" hidden>Usuń butelkę</button>
+    </form>
+    <footer class="stopka z-linia">
+      <button type="submit" id="but-zapisz" form="but-form" class="glowny">Zapisz</button>
+    </footer>
+  </section>
+
   <section id="ekran-wybor" class="ekran" aria-labelledby="tytul-wyboru" hidden>
     <header class="naglowek">
       <h1 id="tytul-wyboru"></h1>
@@ -416,6 +477,32 @@
     </div>
   </div>
 
+  <div id="okno-stoi" class="zaslona" hidden>
+    <div class="okno" role="dialog" aria-modal="true" aria-labelledby="tytul-stoi">
+      <h2 id="tytul-stoi">To wino już stoi w domu</h2>
+      <div class="stoi-wino">
+        <img id="stoi-foto" class="miniatura" alt="" hidden>
+        <div><b id="stoi-nazwa"></b><span id="stoi-rocznik"></span></div>
+      </div>
+      <p id="stoi-ile"></p>
+      <p class="stoi-uwaga">Zapisana cena, miejsce zakupu i notatka się nie zmienią. Nowe dane uzupełnią tylko puste pola.</p>
+      <p id="stoi-edycja" class="stoi-uwaga" hidden>Edytowana butelka połączy się z tą i zniknie z listy.</p>
+      <p id="stoi-blad" class="blad" role="alert" hidden></p>
+      <button type="button" id="stoi-zwieksz" class="glowny"></button>
+      <button type="button" id="stoi-nie" class="drugi">Anuluj</button>
+    </div>
+  </div>
+
+  <div id="potwierdz-butelke" class="zaslona" hidden>
+    <div class="okno" role="dialog" aria-modal="true" aria-labelledby="tytul-usun-butelke">
+      <h2 id="tytul-usun-butelke"></h2>
+      <p id="opis-usun-butelke"></p>
+      <p id="blad-usun-butelke" class="blad" role="alert" hidden>Nie udało się usunąć. Spróbuj jeszcze raz.</p>
+      <button type="button" id="but-usun-tak" class="glowny czerwony">Usuń butelkę</button>
+      <button type="button" id="but-usun-nie" class="drugi">Anuluj</button>
+    </div>
+  </div>
+
   <div id="odrzuc" class="zaslona" hidden>
     <div class="okno" role="dialog" aria-modal="true" aria-labelledby="tytul-odrzuc">
       <h2 id="tytul-odrzuc">Odrzucić zmiany?</h2>
@@ -425,13 +512,14 @@
     </div>
   </div>
 
-  <script src="listy.js?v=2.0"></script>
-  <script src="baza.js?v=2.0"></script>
-  <script src="kopia.js?v=2.0"></script>
-  <script src="chce.js?v=2.0"></script>
-  <script src="szkic.js?v=2.0"></script>
-  <script src="opis.js?v=2.0"></script>
-  <script src="zdjecie.js?v=2.0"></script>
-  <script src="aplikacja.js?v=2.0"></script>
+  <script src="listy.js?v=2.1"></script>
+  <script src="baza.js?v=2.1"></script>
+  <script src="kopia.js?v=2.1"></script>
+  <script src="chce.js?v=2.1"></script>
+  <script src="dom.js?v=2.1"></script>
+  <script src="szkic.js?v=2.1"></script>
+  <script src="opis.js?v=2.1"></script>
+  <script src="zdjecie.js?v=2.1"></script>
+  <script src="aplikacja.js?v=2.1"></script>
 </body>
 </html>

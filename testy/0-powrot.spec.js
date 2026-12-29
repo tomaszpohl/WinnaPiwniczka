@@ -1,11 +1,11 @@
-// Aktualizacja z prawdziwej v1.9, powrót do niej i kopie w obie strony. Kod v1.9 pochodzi z historii repozytorium.
+// Aktualizacja z prawdziwej v1.9 i v2.0, powrót do nich i kopie w obie strony. Kod starych wersji pochodzi z historii repozytorium.
 'use strict';
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const {
   test, expect, przygotujStrone, otworz, stanBazy, etykieta, widacObraz, dodajWino, dodajDoSprobowania, edytujPozycje, dodajZdjecieChce,
-  zapiszKopie, wczytajKopie, poNumerze,
+  dodajButelke, edytujButelke, otwieram, kartaButelki, butelki, butelkiZ, bezOsieroconychZdjec, ustawOcene, zapiszKopie, wczytajKopie, poNumerze,
 } = require('./pomoc');
 const { uruchom } = require('./serwer');
 const { kodWersji, REPO } = require('./wersje');
@@ -104,6 +104,108 @@ test('v1.9 → obecna wersja → v1.9 → obecna wersja, na tych samych danych',
 
   await telefon.context().close();
   await pusty.context().close();
+  await serwer.zamknij();
+  fs.rmSync(folder, { recursive: true });
+});
+
+// Butelki leżą w magazynie „zdjecia” (decyzje.md, wariant 1.3): v2.0 ich nie widzi, ale też nie rusza.
+test('v2.0 → obecna wersja z butelkami → v2.0 → obecna wersja: nic nie ginie', async ({ browser, contextOptions, bledy }) => {
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'winna-powrot-'));
+  const serwer = await uruchom(folder);
+  const nowyTelefon = async () => {
+    const okno = await browser.newContext({ ...contextOptions, baseURL: serwer.adres });
+    const strona = await okno.newPage();
+    await przygotujStrone(strona, bledy);
+    await otworz(strona);
+    return strona;
+  };
+  const wgraj20 = () => { kodWersji('v2.0', folder); fs.rmSync(path.join(folder, 'dom.js'), { force: true }); };
+
+  wgraj20();
+  const telefon = await nowyTelefon();
+  expect(await numer(telefon)).toBe('2.0');
+  await dodajWino(telefon, { nazwa: 'Srebrna Sowa', zdjecie: await etykieta(telefon) });
+  await dodajDoSprobowania(telefon, 'Szary Zając', 'z polecenia', await etykieta(telefon, '#23395b', 900, 1200));
+  const dane20 = await stanBazy(telefon);
+
+  // Aktualizacja niczego nie zmienia, a wersja bazy zostaje ta sama także po dodaniu butelek.
+  wgrajObecna(folder);
+  await otworz(telefon);
+  expect(await numer(telefon)).not.toBe('2.0');
+  expect(await stanBazy(telefon)).toEqual(dane20);
+  await dodajButelke(telefon, { nazwa: 'Wzgórze Lisa', sztuk: 3, rocznik: '2022', zdjecie: await etykieta(telefon, '#2f5d3a') });
+  await dodajButelke(telefon, { nazwa: 'Modra Łódka', sztuk: 2 });
+  await telefon.click('#z-wina');
+  const kopia21 = (await zapiszKopie(telefon)).tresc;
+  await telefon.click('#do-listy');
+  await telefon.click('#z-dom');
+  await edytujButelke(telefon, 'Modra Łódka');
+  await telefon.fill('#but-cena', '15');
+  await expect.poll(async () => (await szkice(telefon)).length).toBe(2);
+  const dane21 = await stanBazy(telefon);
+  expect(dane21.wersja).toBe(dane20.wersja);
+  const butelki21 = butelkiZ(dane21);
+
+  // Powrót: v2.0 otwiera dane, niczego nie zmienia i nie rusza szkicu butelki.
+  wgraj20();
+  await otworz(telefon);
+  expect(await numer(telefon)).toBe('2.0');
+  await expect(telefon.locator('#ekran-lista')).toBeVisible();
+  expect(await stanBazy(telefon)).toEqual(dane21);
+  expect(await szkice(telefon)).toHaveLength(2);
+  await telefon.click('#z-chce');
+  await expect(telefon.locator('#chce-lista li b')).toHaveText(['Szary Zając']);
+
+  // Zwykła praca w v2.0 nie rusza butelek ani ich zdjęć.
+  await telefon.getByRole('button', { name: 'Spróbowałem: Szary Zając' }).click();
+  await ustawOcene(telefon, 3);
+  await telefon.click('#zapisz');
+  await telefon.click('#s-usun');
+  await telefon.click('#usun-tak');
+  await expect(telefon.locator('#ekran-lista')).toBeVisible();
+  await dodajWino(telefon, { nazwa: 'Drugie Wino', zdjecie: await etykieta(telefon) });
+  expect(butelkiZ(await stanBazy(telefon))).toEqual(butelki21);
+  await bezOsieroconychZdjec(telefon);
+
+  // Kopię z butelkami v2.0 odrzuca w całości, zamiast po cichu je zgubić.
+  const pusty = await nowyTelefon();
+  await wczytajKopie(pusty, kopia21);
+  await expect(komunikat(pusty)).toHaveText('Nie wczytano kopii. Ta kopia pochodzi z innej wersji aplikacji. Zaktualizuj aplikację.');
+  expect((await stanBazy(pusty)).magazyny.wina).toEqual([]);
+
+  // Kopia zrobiona w v2.0 po powrocie: v2.0 ją wczytuje, a obecna wersja znajduje w niej też butelki.
+  const kopia20 = (await zapiszKopie(telefon)).tresc;
+  await wczytajKopie(pusty, kopia20);
+  await expect(komunikat(pusty)).toContainText('Dodane: 2.');
+
+  // Znowu obecna wersja: butelki, zdjęcia i przerwana edycja są na miejscu.
+  wgrajObecna(folder);
+  const swiezy = await nowyTelefon();
+  await wczytajKopie(swiezy, kopia20);
+  await expect(komunikat(swiezy)).toHaveText('Wczytano kopię. Dodane: 2. Zastąpione: 0. Pominięte: 0. Do „W domu”: 2 (5 szt.).');
+  const wzor = await stanBazy(telefon);
+  const wSwiezym = await stanBazy(swiezy);
+  for (const m of ['wina', 'chce']) expect(poNumerze(wSwiezym.magazyny[m]), m).toEqual(poNumerze(wzor.magazyny[m]));
+  // v2.0 gubi w kopii miniaturę butelki, a obecna wersja robi ją od nowa z dużego zdjęcia.
+  const bezMiniatur = (stan) => poNumerze(stan.magazyny.zdjecia).map((z) => (z.butelka ? { ...z, butelka: { ...z.butelka, miniatura: Boolean(z.butelka.miniatura) } } : z));
+  expect(bezMiniatur(wSwiezym)).toEqual(bezMiniatur(wzor));
+  await swiezy.click('#do-listy');
+  await swiezy.click('#z-dom');
+  await widacObraz(swiezy.getByAltText('Etykieta Wzgórze Lisa'));
+
+  await otworz(telefon);
+  await expect(telefon.locator('#but-cena')).toHaveValue('15');
+  await telefon.click('#but-zapisz');
+  await otwieram(telefon, 'Wzgórze Lisa');
+  await ustawOcene(telefon, 5);
+  await telefon.click('#zapisz');
+  await telefon.click('#s-do-listy');
+  await telefon.click('#z-dom');
+  await expect(kartaButelki(telefon, 'Wzgórze Lisa')).toContainText('2 szt.');
+  expect((await butelki(telefon)).map((b) => b.sztuk).sort()).toEqual([2, 2]);
+  await bezOsieroconychZdjec(telefon);
+
+  for (const t of [telefon, pusty, swiezy]) await t.context().close();
   await serwer.zamknij();
   fs.rmSync(folder, { recursive: true });
 });

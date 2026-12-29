@@ -63,6 +63,11 @@ const Baza = (() => {
       t.objectStore('chce').add(pozycja);
       if (zdjecie) t.objectStore('zdjecia').add(zdjecie);
     }),
+    // zdjecie = null oznacza: zdjęcie bez zmian. Nowe zastępuje stare, bo ma ten sam numer.
+    zmienChce: (pozycja, zdjecie) => transakcja(['chce', 'zdjecia'], 'readwrite', (t) => {
+      t.objectStore('chce').put(pozycja);
+      if (zdjecie) t.objectStore('zdjecia').put(zdjecie);
+    }),
     // Usuwa zdjęcie o numerze pozycji, więc nigdy zdjęcia wpisu.
     usunChce: (id) => transakcja(['chce', 'zdjecia'], 'readwrite', (t) => {
       t.objectStore('chce').delete(id);
@@ -83,7 +88,7 @@ const Baza = (() => {
       if (wino.zdjecieId) t.objectStore('zdjecia').delete(wino.zdjecieId);
     }),
     // Wynik wczytania kopii: jedna transakcja, więc wszystko albo nic.
-    scal: ({ nowe, zastapione, wlasne, chce }) => transakcja(['wina', 'zdjecia', 'wlasne', 'chce'], 'readwrite', (t) => {
+    scal: ({ nowe, zastapione, wlasne, chce, chceZastapione }) => transakcja(['wina', 'zdjecia', 'wlasne', 'chce'], 'readwrite', (t) => {
       const wina = t.objectStore('wina');
       const zdjecia = t.objectStore('zdjecia');
       for (const { wino, zdjecie } of nowe) {
@@ -99,6 +104,12 @@ const Baza = (() => {
       // Nowe pozycje i te, którym kopia dodaje brakujące zdjęcie.
       for (const { pozycja, zdjecie } of chce) {
         t.objectStore('chce').put(pozycja);
+        if (zdjecie) zdjecia.put(zdjecie);
+      }
+      // „Zastąp wpisem z kopii”: gdy kopia nie ma zdjęcia, obecne też znika.
+      for (const { pozycja, zdjecie } of chceZastapione) {
+        t.objectStore('chce').put(pozycja);
+        zdjecia.delete(pozycja.id);
         if (zdjecie) zdjecia.put(zdjecie);
       }
     }),

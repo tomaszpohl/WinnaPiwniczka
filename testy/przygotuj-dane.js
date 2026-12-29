@@ -1,33 +1,19 @@
 // Tworzy testy/dane: uruchamia prawdziwy kod starszych wersji z historii repozytorium i zapisuje to, co zostawił w bazie.
 // Do zwykłego „npm test” nie jest potrzebny. Uruchom, gdy trzeba dodać dane z nowej wersji:
-//   node testy/przygotuj-dane.js v1.9
-// Bez podania wersji tworzy od nowa v1.3, v1.5, v1.6 i v1.8.
+//   node testy/przygotuj-dane.js v2.0
+// Bez podania wersji tworzy od nowa v1.3, v1.5, v1.6, v1.8 i v1.9.
 'use strict';
 const { chromium, devices } = require('@playwright/test');
-const { execFileSync } = require('node:child_process');
 const fs = require('node:fs');
-const os = require('node:os');
 const path = require('node:path');
 const { uruchom } = require('./serwer');
+const { kodWersji } = require('./wersje');
 const p = require('./pomoc');
 
 const REPO = path.join(__dirname, '..');
-const git = (...arg) => execFileSync('git', ['-C', REPO, ...arg], { maxBuffer: 1 << 26 });
-
-// Commit wersji szukamy po opisie („v1.6: …”), bo numery commitów mogą się zmienić.
-function kodWersji(wersja) {
-  const linia = git('log', '--format=%H %s').toString().split('\n').find((l) => new RegExp(`^\\S+ ${wersja.replace('.', '\\.')}(?::|$)`).test(l));
-  if (!linia) throw new Error('W historii nie ma wersji ' + wersja);
-  const commit = linia.split(' ')[0];
-  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'winna-' + wersja));
-  for (const plik of git('ls-tree', '--name-only', commit).toString().trim().split('\n')) {
-    if (/\.(?:js|html|css|png|webmanifest)$/.test(plik)) fs.writeFileSync(path.join(folder, plik), git('show', `${commit}:${plik}`));
-  }
-  return folder;
-}
-
 async function przygotuj(przegladarka, wersja) {
-  const [, druga] = wersja.slice(1).split('.').map(Number);
+  const [pierwsza, reszta] = wersja.slice(1).split('.').map(Number);
+  const druga = (pierwsza - 1) * 100 + reszta;  // v1.9 to 9, a v2.0 to 100
   const folder = kodWersji(wersja);
   const serwer = await uruchom(folder);
   const okno = await przegladarka.newContext({
@@ -66,6 +52,11 @@ async function przygotuj(przegladarka, wersja) {
   await czas();
   if (druga >= 4) {
     await p.dodajDoSprobowania(strona, 'Szary Zając', 'polecony przez sąsiadkę');
+    // Od v1.9 pozycja może mieć zdjęcie.
+    if (druga >= 9) {
+      await czas();
+      await p.dodajDoSprobowania(strona, 'Błękitna Latarnia', 'etykieta z latarnią', await p.etykieta(strona, '#23395b', 900, 1200));
+    }
     await strona.click('#z-wina');
   }
 
@@ -82,6 +73,19 @@ async function przygotuj(przegladarka, wersja) {
     await p.wypelnij(strona, { nazwa: 'Niedokończone Wino', notatka: 'przerwane w połowie', ocena: 3.5, zdjecie: await p.etykieta(strona, '#23395b') });
     await strona.waitForTimeout(1000);
     await zapiszBazy(strona, `szkic-${wersja}.json`, ['winna-piwniczka', 'winna-piwniczka-szkic']);
+  }
+
+  // Od v1.9 niezapisana pozycja „Chcę spróbować” też ma szkic.
+  if (druga >= 9) {
+    await strona.click('#anuluj');
+    await strona.click('#odrzuc-tak');
+    await strona.click('#z-chce');
+    await strona.click('#chce-dodaj');
+    await strona.fill('#chce-nazwa', 'Niedokończona Pozycja');
+    await strona.fill('#chce-notatka', 'przerwana w połowie');
+    await p.dodajZdjecieChce(strona, await p.etykieta(strona, '#2f5d3a', 900, 1200));
+    await strona.waitForTimeout(1000);
+    await zapiszBazy(strona, `szkic-chce-${wersja}.json`, ['winna-piwniczka', 'winna-piwniczka-szkic']);
   }
 
   await okno.close();
@@ -102,7 +106,7 @@ async function zapiszBazy(strona, plik, nazwy) {
   const wersje = process.argv.slice(2);
   const przegladarka = await chromium.launch({ executablePath: process.env.PRZEGLADARKA_TESTOW || undefined });
   try {
-    for (const w of wersje.length ? wersje : ['v1.3', 'v1.5', 'v1.6', 'v1.8']) await przygotuj(przegladarka, w);
+    for (const w of wersje.length ? wersje : ['v1.3', 'v1.5', 'v1.6', 'v1.8', 'v1.9']) await przygotuj(przegladarka, w);
   } finally {
     await przegladarka.close();
   }

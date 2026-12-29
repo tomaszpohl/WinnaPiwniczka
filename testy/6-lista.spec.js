@@ -1,7 +1,7 @@
 // Lista win i „Chcę spróbować” (specyfikacja, punkt 2).
 'use strict';
 const {
-  test, expect, otworz, stanBazy, wina, wino, dodajWino, dodajDoSprobowania, dodajZdjecieChce, etykieta, widacObraz, wypelnij, karta, naLiscie, otworzWpis, polaSzczegolow,
+  test, expect, otworz, stanBazy, wina, wino, dodajWino, dodajDoSprobowania, edytujPozycje, dodajZdjecieChce, etykieta, widacObraz, wypelnij, karta, naLiscie, otworzWpis, polaSzczegolow,
 } = require('./pomoc');
 
 test.beforeEach(async ({ page }) => { await otworz(page); });
@@ -227,11 +227,12 @@ test.describe('„Chcę spróbować”', () => {
 
   test('usunięcie wymaga potwierdzenia', async ({ page }) => {
     await dodajDoSprobowania(page, 'Szary Zając');
-    const usun = page.getByRole('button', { name: 'Usuń z listy: Szary Zając' });
-    await usun.click();
+    await edytujPozycje(page, 'Szary Zając');
+    await page.click('#chce-usun');
     await page.click('#chce-usun-nie');
-    await expect(page.locator('#chce-lista li')).toHaveCount(1);
-    await usun.click();
+    await expect(page.locator('#ekran-chce-dodaj')).toBeVisible();
+    expect((await stanBazy(page)).magazyny.chce).toHaveLength(1);
+    await page.click('#chce-usun');
     await page.click('#chce-usun-tak');
     await expect(page.locator('#chce-lista li')).toHaveCount(0);
     expect((await stanBazy(page)).magazyny.chce).toEqual([]);
@@ -306,7 +307,7 @@ test.describe('zdjęcie w „Chcę spróbować” (Ogólne 46)', () => {
     await expect(li.locator('span')).toHaveText(notatka);
     const wymiary = await li.evaluate((el) => {
       const r = (x) => x.getBoundingClientRect();
-      const przyciski = [...el.querySelectorAll('button')];
+      const przyciski = [...el.querySelectorAll('.chce-przyciski button')];
       return {
         obok: r(el.querySelector('img')).right < r(el.querySelector('b')).left,
         wysokosci: przyciski.map((p) => r(p).height),
@@ -361,7 +362,8 @@ test.describe('zdjęcie w „Chcę spróbować” (Ogólne 46)', () => {
     await dodajDoSprobowania(page, 'Modra Łódka', '', await etykieta(page));
     const przed = await pozycja(page);
     const { id } = przed.chce.find((p) => p.nazwa === 'Szary Zając');
-    await page.getByRole('button', { name: 'Usuń z listy: Szary Zając' }).click();
+    await edytujPozycje(page, 'Szary Zając');
+    await page.click('#chce-usun');
     await expect(page.locator('#opis-usun-chce')).toHaveText('Pozycja, notatka i zdjęcie znikną. Tego nie da się cofnąć.');
     await page.click('#chce-usun-tak');
     await expect(page.locator('#chce-lista li')).toHaveCount(1);

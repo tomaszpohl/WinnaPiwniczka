@@ -10,7 +10,7 @@
   <link rel="icon" href="ikona-192.png">
   <link rel="apple-touch-icon" href="ikona-180.png">
   <meta name="apple-mobile-web-app-title" content="Winna piwniczka">
-  <link rel="stylesheet" href="style.css?v=1.9">
+  <link rel="stylesheet" href="style.css?v=2.0">
 </head>
 <body>
 
@@ -68,7 +68,7 @@
     <div id="s-tresc" class="tresc">
       <div class="s-gora">
         <div class="s-zdjecie">
-          <img id="s-foto" class="s-foto" alt="" hidden>
+          <button type="button" id="s-powieksz" class="powieksz" aria-label="Pokaż zdjęcie na cały ekran" hidden><img id="s-foto" class="s-foto" alt=""></button>
           <span id="s-bez-zdjecia" class="s-foto bez-zdjecia" hidden>brak zdjęcia</span>
         </div>
         <div class="s-opis">
@@ -213,7 +213,7 @@
     </header>
     <form id="chce-form" class="tresc na-dole" novalidate autocomplete="off">
       <p id="chce-alert" class="alert" role="alert" hidden></p>
-      <p id="chce-informacja" class="informacja" hidden>Przywrócono niezapisaną pozycję.</p>
+      <p id="chce-informacja" class="informacja" hidden></p>
       <div class="gora chce-gora">
         <div class="kolumna">
           <button type="button" id="chce-foto-przycisk" class="foto">
@@ -229,17 +229,28 @@
         <div class="kolumna">
           <div class="pole" id="chce-p-nazwa">
             <label for="chce-nazwa">Nazwa *</label>
-            <input id="chce-nazwa" type="text" aria-describedby="chce-b-nazwa">
+            <textarea id="chce-nazwa" rows="1" enterkeyhint="done" aria-describedby="chce-b-nazwa"></textarea>
           </div>
           <p id="chce-b-nazwa" class="blad" hidden>Wpisz nazwę wina.</p>
+          <div id="chce-masz" class="wiersze masz chce-masz" role="status" hidden>
+            <div id="chce-wypite" class="wiersze">
+              <span class="podpis">To wino już piłeś:</span>
+              <div id="chce-wypite-lista" class="wiersze"></div>
+            </div>
+            <div id="chce-juz" class="wiersze">
+              <span class="podpis">Już jest na liście:</span>
+              <div id="chce-juz-lista" class="wiersze"></div>
+            </div>
+          </div>
           <div class="pole rosnie">
             <label for="chce-notatka">Notatka</label>
             <textarea id="chce-notatka" rows="3"></textarea>
           </div>
         </div>
       </div>
+      <button type="button" id="chce-usun" class="usun" hidden>Usuń z listy</button>
     </form>
-    <footer class="stopka">
+    <footer id="chce-stopka" class="stopka">
       <button type="submit" id="chce-zapisz" form="chce-form" class="glowny">Zapisz</button>
     </footer>
   </section>
@@ -292,6 +303,15 @@
       <button type="button" id="zastap" class="obrys-zloty">Zastąp wpisem z kopii</button>
     </footer>
   </section>
+
+  <div id="okno-zdjecia" class="okno-zdjecia" role="dialog" aria-modal="true" aria-labelledby="zdjecie-nazwa" hidden>
+    <h2 id="zdjecie-nazwa"></h2>
+    <div id="zdjecie-pole" class="zdjecie-pole"><img id="zdjecie-duze" alt="" draggable="false"></div>
+    <div class="stopka">
+      <div class="podpowiedz">Powiększ dwoma palcami</div>
+      <button type="button" id="zdjecie-zamknij" class="glowny">Zamknij</button>
+    </div>
+  </div>
 
   <div id="okno-filtrow" class="zaslona" hidden>
     <div class="okno filtry" role="dialog" aria-modal="true" aria-labelledby="tytul-filtrow">
@@ -405,12 +425,13 @@
     </div>
   </div>
 
-  <script src="listy.js?v=1.9"></script>
-  <script src="baza.js?v=1.9"></script>
-  <script src="kopia.js?v=1.9"></script>
-  <script src="chce.js?v=1.9"></script>
-  <script src="szkic.js?v=1.9"></script>
-  <script src="opis.js?v=1.9"></script>
-  <script src="aplikacja.js?v=1.9"></script>
+  <script src="listy.js?v=2.0"></script>
+  <script src="baza.js?v=2.0"></script>
+  <script src="kopia.js?v=2.0"></script>
+  <script src="chce.js?v=2.0"></script>
+  <script src="szkic.js?v=2.0"></script>
+  <script src="opis.js?v=2.0"></script>
+  <script src="zdjecie.js?v=2.0"></script>
+  <script src="aplikacja.js?v=2.0"></script>
 </body>
 </html>

@@ -1,7 +1,7 @@
 // Zapis i wczytanie kopii danych (specyfikacja, punkt 6).
 'use strict';
 const {
-  test, expect, DZIS, otworz, stanBazy, wino, wstawStareDane, etykieta, dodajWino, dodajDoSprobowania, noweWino, wypelnij,
+  test, expect, DZIS, otworz, stanBazy, wino, wstawStareDane, etykieta, dodajWino, dodajDoSprobowania, edytujPozycje, dodajZdjecieChce, noweWino, wypelnij,
   naLiscie, otworzWpis, widacObraz, zapiszKopie, wczytajKopie, daneTestowe, poNumerze,
 } = require('./pomoc');
 
@@ -192,7 +192,7 @@ test.describe('zły plik jest odrzucany w całości', () => {
   });
 });
 
-for (const wersja of ['v1.3', 'v1.5', 'v1.6', 'v1.8']) {
+for (const wersja of ['v1.3', 'v1.5', 'v1.6', 'v1.8', 'v1.9']) {
   test(`kopia z ${wersja} wczytuje się w obecnej aplikacji`, async ({ page, drugi }) => {
     const stare = (await wstawStareDane(drugi, `baza-${wersja}.json`)).bazy['winna-piwniczka'].magazyny;
     await otworz(page);
@@ -309,7 +309,10 @@ test.describe('zdjęcia w „Chcę spróbować” (Ogólne 46)', () => {
     for (const r of okrojone) if (r.rekord === 'chce') { delete r.dane.zdjecieId; delete r.dane.miniatura; }
     okrojone[okrojone.length - 1].dane.zdjecia--;
 
+    // Zdjęcie jest tylko w telefonie: od v2.0 aplikacja pyta, a „Pomiń” je zostawia.
     await wczytajKopie(page, plik(okrojone));
+    await expect(page.locator('#roznice')).toContainText('Różnice: zdjęcie.');
+    await page.click('#pomin');
     await expect(komunikat(page)).toHaveText('Wczytano kopię. Dodane: 0. Zastąpione: 0. Pominięte: 1.');
     await porownajBazy(page, wzor);
 
@@ -361,4 +364,186 @@ test('przypomnienie o kopii: od 5 wpisów, znika po kopii, liczy od nowa', async
   await page.clock.setFixedTime(new Date(Date.UTC(2026, 11, 26, 13)));
   await zmien(page, 'Wino 1', { notatka: 'zmiana też się liczy' });
   await expect(pasek).toContainText('5 wpisów bez kopii.');
+});
+
+test.describe('przypomnienie obejmuje „Chcę spróbować” (Ogólne 47)', () => {
+  const minuta = (page, m) => page.clock.setFixedTime(new Date(Date.UTC(2026, 11, 26, 12, m)));
+
+  test('3 wina i 2 pozycje wywołują pasek, po kopii licznik zaczyna od zera, poprawka się liczy', async ({ page }) => {
+    await otworz(page);
+    const pasek = page.locator('#pasek-kopii');
+    let m = 0;
+    for (let i = 1; i <= 3; i++) { await minuta(page, ++m); await dodajWino(page, { nazwa: `Wino ${i}` }); }
+    await minuta(page, ++m);
+    await dodajDoSprobowania(page, 'Pozycja 1');
+    await page.click('#z-wina');
+    await expect(pasek).toBeHidden();
+    await minuta(page, ++m);
+    await dodajDoSprobowania(page, 'Pozycja 2');
+    await page.click('#z-wina');
+    await expect(pasek).toContainText('5 wpisów bez kopii.');
+
+    await minuta(page, ++m);
+    await Promise.all([page.waitForEvent('download'), page.click('#pasek-zrob')]);
+    await page.click('#do-listy');
+    await expect(pasek).toBeHidden();
+    await expect(page.locator('#pasek-ile')).toHaveText('0 wpisów bez kopii.');
+
+    for (let i = 3; i <= 6; i++) { await minuta(page, ++m); await dodajDoSprobowania(page, `Pozycja ${i}`); }
+    await page.click('#z-wina');
+    await expect(pasek).toBeHidden();
+    await page.click('#z-chce');
+    // Otwarcie i zapis bez zmian się nie liczą, poprawka starej pozycji tak.
+    await minuta(page, ++m);
+    await edytujPozycje(page, 'Pozycja 1');
+    await page.click('#chce-zapisz');
+    await expect(page.locator('#ekran-lista')).toBeVisible();
+    await expect(page.locator('#pasek-ile')).toHaveText('4 wpisy bez kopii.');
+    await edytujPozycje(page, 'Pozycja 1');
+    await page.fill('#chce-notatka', 'poprawiona');
+    await page.click('#chce-zapisz');
+    await page.click('#z-wina');
+    await expect(pasek).toContainText('5 wpisów bez kopii.');
+    // Usunięcia się nie liczą.
+    await page.click('#z-chce');
+    await edytujPozycje(page, 'Pozycja 1');
+    await page.click('#chce-usun');
+    await page.click('#chce-usun-tak');
+    await page.click('#z-wina');
+    await expect(pasek).toBeHidden();
+  });
+});
+
+test.describe('różnice w „Chcę spróbować” przy wczytaniu (Ogólne 48)', () => {
+  const linie = (tresc) => tresc.trimEnd().split('\n').map((l) => JSON.parse(l));
+  const plik = (rekordy) => rekordy.map((r) => JSON.stringify(r)).join('\n') + '\n';
+
+  async function kopiaIZmiany(page) {
+    await otworz(page);
+    await dodajWino(page, { nazwa: 'Srebrna Sowa', zdjecie: await etykieta(page) });
+    await dodajDoSprobowania(page, 'Szary Zając', 'z polecenia', await etykieta(page, '#23395b'));
+    await dodajDoSprobowania(page, 'Modra Łódka', 'stara notatka');
+    await dodajDoSprobowania(page, 'Zielony Lampion');
+    await page.click('#z-wina');
+    const kopia = (await zapiszKopie(page)).tresc;
+    const zKopii = (await stanBazy(page)).magazyny;
+    await page.click('#do-listy');
+    await page.click('#z-chce');
+    await page.clock.setFixedTime(new Date('2026-12-27T12:00:00+01:00'));
+    await edytujPozycje(page, 'Szary Zając');
+    await page.fill('#chce-nazwa', 'Szary Zając 2020');
+    await dodajZdjecieChce(page, await etykieta(page, '#2f5d3a'));
+    await page.click('#chce-zapisz');
+    await edytujPozycje(page, 'Modra Łódka');
+    await page.fill('#chce-notatka', 'nowa notatka');
+    await dodajZdjecieChce(page, await etykieta(page, '#7a2036'));
+    await page.click('#chce-zapisz');
+    await expect(page.locator('#ekran-lista')).toBeVisible();
+    await page.click('#z-wina');
+    return { kopia, zKopii };
+  }
+
+  test('pyta o każdą różną pozycję: jedna zostaje, druga wraca z kopii; bez osieroconych zdjęć', async ({ page }) => {
+    const { kopia, zKopii } = await kopiaIZmiany(page);
+    const przed = (await stanBazy(page)).magazyny;
+    await wczytajKopie(page, kopia);
+    for (let i = 1; i <= 2; i++) {
+      await expect(page.locator('#licznik')).toHaveText(`Powtórka ${i} z 2 · Chcę spróbować`);
+      if ((await page.locator('#tytul-powtorki').textContent()) === 'Szary Zając 2020') {
+        await expect(page.locator('#roznice')).toContainText('Różnice: nazwa i zdjęcie.');
+        await expect(page.locator('#roznice img')).toHaveCount(2);
+        await page.click('#pomin');
+      } else {
+        await expect(page.locator('#tytul-powtorki')).toHaveText('Modra Łódka');
+        await expect(page.locator('#roznice')).toContainText('Różnice: notatka i zdjęcie.');
+        await expect(page.locator('#roznice')).toContainText('Bez zdjęcia');
+        await page.click('#zastap');
+      }
+    }
+    await expect(komunikat(page)).toHaveText('Wczytano kopię. Dodane: 0. Zastąpione: 0. Pominięte: 1. Zastąpione na liście „Chcę spróbować”: 1.');
+    const po = (await stanBazy(page)).magazyny;
+    const wedlug = (stan, nazwa) => stan.chce.find((p) => p.nazwa === nazwa);
+    expect(wedlug(po, 'Szary Zając 2020')).toEqual(wedlug(przed, 'Szary Zając 2020'));
+    expect(wedlug(po, 'Modra Łódka')).toEqual(wedlug(zKopii, 'Modra Łódka'));
+    expect(po.wina).toEqual(przed.wina);
+    // Zostają: zdjęcie wina i zdjęcie „Szary Zając 2020”.
+    const bez = wedlug(przed, 'Modra Łódka').id;
+    expect(po.zdjecia).toEqual(przed.zdjecia.filter((z) => z.id !== bez));
+    expect(po.zdjecia).toHaveLength(2);
+  });
+
+  test('„Zastąp” przywraca nazwę i zdjęcie z kopii, a drugie wczytanie o nic nie pyta', async ({ page }) => {
+    const { kopia, zKopii } = await kopiaIZmiany(page);
+    await wczytajKopie(page, kopia);
+    await page.click('#zastap');
+    await expect(page.locator('#licznik')).toHaveText('Powtórka 2 z 2 · Chcę spróbować');
+    await page.click('#zastap');
+    await expect(komunikat(page)).toContainText('Zastąpione na liście „Chcę spróbować”: 2.');
+    await porownajBazy(page, zKopii);
+    await wczytajKopie(page, kopia);
+    await expect(komunikat(page)).toHaveText('Wczytano kopię. Dodane: 0. Zastąpione: 0. Pominięte: 1.');
+  });
+
+  test('przerwanie niczego nie zmienia; najpierw są wina, potem lista', async ({ page }) => {
+    const { kopia } = await kopiaIZmiany(page);
+    await zmien(page, 'Srebrna Sowa', { notatka: 'zmieniona' });
+    const przed = (await stanBazy(page)).magazyny;
+    await wczytajKopie(page, kopia);
+    await expect(page.locator('#licznik')).toHaveText('Powtórka 1 z 3');
+    await page.click('#zastap');
+    await expect(page.locator('#licznik')).toHaveText('Powtórka 2 z 3 · Chcę spróbować');
+    await page.click('#zastap');
+    await page.goBack();
+    await expect(komunikat(page)).toHaveText('Przerwano. Nic się nie zmieniło.');
+    await porownajBazy(page, przed);
+  });
+
+  test('sama data zmiany albo jej brak to nie różnica', async ({ page }) => {
+    await kopiaIZmiany(page);
+    const kopia = linie((await zapiszKopie(page)).tresc);
+    const przed = (await stanBazy(page)).magazyny;
+    expect(kopia.filter((r) => r.rekord === 'chce' && r.dane.zmieniono)).toHaveLength(2);
+    for (const zmiana of [(d) => { delete d.zmieniono; }, (d) => { d.zmieniono = '2027-01-01T00:00:00.000Z'; }]) {
+      for (const r of kopia) if (r.rekord === 'chce') zmiana(r.dane);
+      await wczytajKopie(page, plik(kopia));
+      await expect(komunikat(page)).toHaveText('Wczytano kopię. Dodane: 0. Zastąpione: 0. Pominięte: 1.');
+      await porownajBazy(page, przed);
+    }
+  });
+
+  test('zdjęcie tylko w kopii (48.11): samo dodaje się bez pytania, z inną notatką aplikacja pyta', async ({ page, drugi }) => {
+    await otworz(page);
+    await dodajDoSprobowania(page, 'Szary Zając', 'z polecenia', await etykieta(page));
+    await page.click('#z-wina');
+    const kopia = linie((await zapiszKopie(page)).tresc);
+    const wzor = (await stanBazy(page)).magazyny;
+    const bez = kopia.filter((r) => r.rekord !== 'zdjecie').map((r) => JSON.parse(JSON.stringify(r)));
+    for (const r of bez) if (r.rekord === 'chce') { delete r.dane.zdjecieId; delete r.dane.miniatura; }
+    bez[bez.length - 1].dane.zdjecia = 0;
+
+    await otworz(drugi);
+    await wczytajKopie(drugi, plik(bez));
+    await expect(komunikat(drugi)).toContainText('Na listę „Chcę spróbować”: 1.');
+    const inna = JSON.parse(JSON.stringify(kopia));
+    inna.find((r) => r.rekord === 'chce').dane.notatka = 'inna';
+    await wczytajKopie(drugi, plik(inna));
+    await expect(drugi.locator('#roznice')).toContainText('Różnice: notatka i zdjęcie.');
+    await drugi.click('#pomin');
+    await expect(komunikat(drugi)).toContainText('Wczytano kopię.');
+    expect((await stanBazy(drugi)).magazyny.zdjecia).toEqual([]);
+
+    await wczytajKopie(drugi, plik(kopia));
+    await expect(komunikat(drugi)).toHaveText('Wczytano kopię. Dodane: 0. Zastąpione: 0. Pominięte: 0. Dodane zdjęcia na liście „Chcę spróbować”: 1.');
+    await porownajBazy(drugi, wzor);
+  });
+
+  test('kopia z poprawioną pozycją zachowuje datę zmiany i nie zmienia formatu', async ({ page, drugi }) => {
+    await kopiaIZmiany(page);
+    const kopia = (await zapiszKopie(page)).tresc;
+    expect(linie(kopia)[0].dane.format).toBe(3);
+    await otworz(drugi);
+    await wczytajKopie(drugi, kopia);
+    await expect(komunikat(drugi)).toContainText('Na listę „Chcę spróbować”: 3.');
+    await porownajBazy(drugi, (await stanBazy(page)).magazyny);
+  });
 });

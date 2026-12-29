@@ -29,6 +29,10 @@ test('bez internetu aplikacja otwiera się, pokazuje wina, zapisuje nowe i robi 
   expect(await naLiscie(strona)).toEqual(['Srebrna Sowa']);
   await otworzWpis(strona, 'Srebrna Sowa');
   await widacObraz(strona.locator('#s-foto'));
+  await strona.click('#s-powieksz');  // zdjęcie na cały ekran też działa bez internetu
+  await widacObraz(strona.locator('#zdjecie-duze'));
+  await strona.goBack();
+  await expect(strona.locator('#okno-zdjecia')).toBeHidden();
   await strona.click('#s-do-listy');
   await noweWino(strona);
   await wybierzZListy(strona, 'region', 'Tejo');

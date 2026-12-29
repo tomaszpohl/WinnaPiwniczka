@@ -1,10 +1,10 @@
 // Dane zapisane przez starsze wersje muszą działać w obecnej (specyfikacja, punkt 6).
 'use strict';
 const {
-  test, expect, otworz, stanBazy, wino, wstawStareDane, etykieta, widacObraz, rozwin, naLiscie, otworzWpis, polaSzczegolow, dodajWino,
+  edytujPozycje, test, expect, otworz, stanBazy, wino, wstawStareDane, etykieta, widacObraz, rozwin, naLiscie, otworzWpis, polaSzczegolow, dodajWino,
 } = require('./pomoc');
 
-for (const wersja of ['v1.3', 'v1.5', 'v1.6', 'v1.8']) {
+for (const wersja of ['v1.3', 'v1.5', 'v1.6', 'v1.8', 'v1.9']) {
   test.describe('dane z ' + wersja, () => {
     let stare;
     test.beforeEach(async ({ page }) => {
@@ -15,7 +15,7 @@ for (const wersja of ['v1.3', 'v1.5', 'v1.6', 'v1.8']) {
     test('po aktualizacji nic nie znika i nic się nie zmienia', async ({ page }) => {
       const teraz = await stanBazy(page);
       expect(stare.magazyny.wina).toHaveLength(3);
-      expect(stare.magazyny.zdjecia).toHaveLength(2);
+      expect(stare.magazyny.zdjecia).toHaveLength(wersja === 'v1.9' ? 3 : 2);  // od v1.9 także zdjęcie z listy
       for (const [magazyn, rekordy] of Object.entries(stare.magazyny)) expect(teraz.magazyny[magazyn], magazyn).toEqual(rekordy);
       expect(teraz.wersja).toBeGreaterThanOrEqual(stare.wersja);
     });
@@ -54,7 +54,7 @@ for (const wersja of ['v1.3', 'v1.5', 'v1.6', 'v1.8']) {
       await page.click('#zamknij');
       await page.click('#anuluj');
       await page.click('#z-chce');
-      const pozycje = (stare.magazyny.chce || []).map((p) => p.nazwa);
+      const pozycje = (stare.magazyny.chce || []).sort((a, b) => b.utworzono.localeCompare(a.utworzono)).map((p) => p.nazwa);
       await expect(page.locator('#chce-lista li b')).toHaveText(pozycje);
       await page.click('#chce-dodaj');
       await page.fill('#chce-nazwa', 'Nowa Pozycja');
@@ -71,7 +71,7 @@ for (const wersja of ['v1.3', 'v1.5', 'v1.6', 'v1.8']) {
   });
 }
 
-for (const wersja of ['v1.6', 'v1.8']) test(`szkic z ${wersja} wraca po aktualizacji i można go zapisać`, async ({ page }) => {
+for (const wersja of ['v1.6', 'v1.8', 'v1.9']) test(`szkic z ${wersja} wraca po aktualizacji i można go zapisać`, async ({ page }) => {
   await wstawStareDane(page, `szkic-${wersja}.json`);
   await otworz(page);
   await expect(page.locator('#ekran-form')).toBeVisible();
@@ -82,4 +82,40 @@ for (const wersja of ['v1.6', 'v1.8']) test(`szkic z ${wersja} wraca po aktualiz
   await page.click('#zapisz');
   await expect(page.locator('#ekran-lista')).toBeVisible();
   expect(await naLiscie(page)).toHaveLength(4);
+});
+
+test('szkic pozycji z v1.9 wraca jako nowa pozycja i można go zapisać', async ({ page }) => {
+  await wstawStareDane(page, 'szkic-chce-v1.9.json');
+  await otworz(page);
+  await expect(page.locator('#tytul-chce')).toHaveText('Chcę spróbować');
+  await expect(page.locator('#chce-informacja')).toHaveText('Przywrócono niezapisaną pozycję.');
+  await expect(page.locator('#chce-nazwa')).toHaveValue('Niedokończona Pozycja');
+  await expect(page.locator('#chce-usun')).toBeHidden();
+  await widacObraz(page.locator('#chce-foto-podglad'));
+  await page.click('#chce-zapisz');
+  await expect(page.locator('#chce-lista li b')).toHaveText(['Niedokończona Pozycja', 'Błękitna Latarnia', 'Szary Zając']);
+});
+
+test('pozycję z v1.9 można edytować, a reszta danych zostaje', async ({ page }) => {
+  const stare = (await wstawStareDane(page, 'baza-v1.9.json')).bazy['winna-piwniczka'].magazyny;
+  await otworz(page);
+  await page.click('#z-chce');
+  await edytujPozycje(page, 'Błękitna Latarnia');
+  await widacObraz(page.locator('#chce-foto-podglad'));
+  await page.fill('#chce-notatka', 'poprawiona');
+  await page.click('#chce-zapisz');
+  await expect(page.locator('#ekran-lista')).toBeVisible();
+  const teraz = (await stanBazy(page)).magazyny;
+  const bylo = stare.chce.find((p) => p.nazwa === 'Błękitna Latarnia');
+  expect(teraz.chce.find((p) => p.id === bylo.id)).toEqual({ ...bylo, notatka: 'poprawiona', zmieniono: '2026-12-26T11:00:00.000Z' });
+  expect(teraz.chce.find((p) => p.id !== bylo.id)).toEqual(stare.chce.find((p) => p.id !== bylo.id));
+  for (const m of ['wina', 'zdjecia', 'wlasne']) expect(teraz[m], m).toEqual(stare[m]);
+});
+
+// Kopia w testy/dane/baza-v1.9.json jest z 20.11.2026, a wszystkie dane są starsze.
+test('po aktualizacji pozycje sprzed ostatniej kopii nie liczą się do przypomnienia', async ({ page }) => {
+  await wstawStareDane(page, 'baza-v1.9.json');
+  await otworz(page);
+  await expect(page.locator('#pasek-ile')).toHaveText('0 wpisów bez kopii.');
+  await expect(page.locator('#pasek-kopii')).toBeHidden();
 });

@@ -5,9 +5,9 @@
 'use strict';
 
 const PRZEDROSTEK = 'winna-piwniczka-';
-const WERSJA = PRZEDROSTEK + '1.9';
+const WERSJA = PRZEDROSTEK + '2.0';
 const PLIKI = [
-  'index.html', 'style.css', 'listy.js', 'baza.js', 'kopia.js', 'chce.js', 'szkic.js', 'opis.js',
+  'index.html', 'style.css', 'listy.js', 'baza.js', 'kopia.js', 'chce.js', 'szkic.js', 'opis.js', 'zdjecie.js',
   'aplikacja.js',
   'manifest.webmanifest', 'ikona-180.png', 'ikona-192.png', 'ikona-512.png',
 ];

@@ -42,6 +42,7 @@ Pierwszeństwo przy sprzeczności: decyzja właściciela, potem specyfikacja, po
 | Ekrany i okna | `index.html`, `style.css` |
 | Lista, szczegóły, formularz, filtry, start | `aplikacja.js` |
 | „Chcę spróbować” | `chce.js` |
+| Zdjęcie na cały ekran | `zdjecie.js` |
 | Kopia danych i ustawienia | `kopia.js` |
 | „Wklej opis”: rozpoznawanie i okno | `opis.js` |
 | Szkic formularza | `szkic.js` |
@@ -55,7 +56,8 @@ Pierwszeństwo przy sprzeczności: decyzja właściciela, potem specyfikacja, po
 - Uruchomienie wszystkich: `npm test`. Jeden plik: `npx playwright test 5-`. Pierwszy raz: `npm ci`, potem `npm run test:instalacja` (przeglądarka do testów).
 - Gdy przeglądarka jest już w systemie, a nie da się jej pobrać, podaj ścieżkę w zmiennej `PRZEGLADARKA_TESTOW`.
 - Playwright to jedyna zależność i służy tylko do testów. Aplikacja nadal nie ma zależności.
-- `testy/dane` powstało prawdziwym kodem v1.3, v1.5, v1.6 i v1.8. Nie poprawiaj tych plików ręcznie. Gdy nowa wersja zmienia dane, dodaj dane z poprzedniej: `node testy/przygotuj-dane.js v[numer]`, i dopisz ją do pętli w `1-aktualizacja.spec.js` i `2-kopia.spec.js`.
+- `testy/dane` powstało prawdziwym kodem v1.3, v1.5, v1.6, v1.8 i v1.9. Nie poprawiaj tych plików ręcznie. Gdy nowa wersja zmienia dane, dodaj dane z poprzedniej: `node testy/przygotuj-dane.js v[numer]`, i dopisz ją do pętli w `1-aktualizacja.spec.js` i `2-kopia.spec.js`.
+- `0-powrot.spec.js` uruchamia prawdziwą v1.9 z historii repozytorium: aktualizacja, powrót i kopie w obie strony. Potrzebuje pełnej historii (`git log`).
 - Testy nie sprawdzają telefonu: aparatu, galerii, „Udostępnij” z Lens, prawdziwego schowka, klawiatury, instalacji ani pobrania nowej wersji. To sprawdza właściciel.
 - Testy zapisuj w repozytorium i dołączaj do paczki. Test, który został tylko w rozmowie, przepada.
 - Nowa funkcja ma nowy test. Naprawiony błąd ma test, który by go wykrył.

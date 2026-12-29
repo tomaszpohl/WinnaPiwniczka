@@ -241,6 +241,13 @@ async function dodajDoSprobowania(strona, nazwa, notatka = '', zdjecie = null) {
   await expect(strona.locator('#chce-lista li').filter({ hasText: nazwa })).toBeVisible();
 }
 
+// Od v2.0. Lista „Chcę spróbować” musi być otwarta.
+async function edytujPozycje(strona, nazwa) {
+  await strona.getByRole('button', { name: 'Edytuj: ' + nazwa, exact: true }).click();
+  await expect(strona.locator('#ekran-chce-dodaj')).toBeVisible();
+  await expect(strona.locator('#tytul-chce')).toHaveText('Edycja');
+}
+
 /* ---------- lista i szczegóły ---------- */
 
 const karta = (strona, nazwa) => strona.locator('#lista li').filter({ has: strona.locator('.opis b', { hasText: nazwa }) });
@@ -288,6 +295,6 @@ const poNumerze = (rekordy) => [...rekordy].sort((a, b) => (a.id < b.id ? -1 : 1
 
 module.exports = {
   test, expect, TERAZ, DZIS, przygotujStrone, otworz, otworzPonownie, stanBazy, wina, wino, wstawStareDane, etykieta, dodajZdjecie, dodajZdjecieChce,
-  widacObraz, rozwin, ustawOcene, wybierzZListy, wypelnij, noweWino, dodajWino, dodajDoSprobowania, karta, naLiscie, otworzWpis,
+  widacObraz, rozwin, ustawOcene, wybierzZListy, wypelnij, noweWino, dodajWino, dodajDoSprobowania, edytujPozycje, karta, naLiscie, otworzWpis,
   polaSzczegolow, zapiszKopie, wczytajKopie, daneTestowe, poNumerze,
 };

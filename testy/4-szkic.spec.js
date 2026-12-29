@@ -1,7 +1,7 @@
 // Szkic: niezapisany formularz przetrwa zamknięcie aplikacji (specyfikacja, punkt 3).
 'use strict';
 const {
-  test, expect, otworz, otworzPonownie, stanBazy, wina, wino, etykieta, widacObraz, rozwin, wypelnij, noweWino, dodajWino, dodajDoSprobowania, dodajZdjecieChce, naLiscie, otworzWpis,
+  test, expect, otworz, otworzPonownie, stanBazy, wina, wino, etykieta, widacObraz, rozwin, wypelnij, noweWino, dodajWino, dodajDoSprobowania, edytujPozycje, dodajZdjecieChce, naLiscie, otworzWpis,
 } = require('./pomoc');
 
 const formularz = async (strona) => {
@@ -211,4 +211,66 @@ test.describe('„Chcę spróbować” (Ogólne 46)', () => {
     expect(chce).toEqual([]);
     expect(zdjecia.map((z) => z.id)).toEqual([w[0].id]);
   });
+});
+
+test.describe('szkic edycji pozycji (Ogólne 48)', () => {
+  const rekordy = async (strona) => { const s = await stanBazy(strona, 'winna-piwniczka-szkic'); return s ? s.magazyny.szkic : []; };
+  const szkicChce = async (strona) => ((await rekordy(strona)).find((r) => r.id === 'chce-formularz') || { dane: {} }).dane;
+
+  test('przerwana edycja wraca jako edycja, zapisana pozycja jest nietknięta, a zapis jej nie dubluje', async ({ page, bledy }) => {
+    await dodajDoSprobowania(page, 'Szary Zając', 'z polecenia', await etykieta(page, '#23395b'));
+    const przed = (await stanBazy(page)).magazyny;
+    await edytujPozycje(page, 'Szary Zając');
+    await page.fill('#chce-nazwa', 'Szary Zając 2020');
+    await dodajZdjecieChce(page, await etykieta(page, '#7a2036'));
+    await expect.poll(async () => (await rekordy(page)).some((r) => r.id === 'chce-zdjecie' && r.dane.zdjecie)).toBe(true);
+    const nowa = await otworzPonownie(page, bledy);
+    await expect(nowa.locator('#tytul-chce')).toHaveText('Edycja');
+    await expect(nowa.locator('#chce-informacja')).toHaveText('Przywrócono niezapisane zmiany.');
+    await expect(nowa.locator('#chce-nazwa')).toHaveValue('Szary Zając 2020');
+    await expect(nowa.locator('#chce-usun')).toBeVisible();
+    await widacObraz(nowa.locator('#chce-foto-podglad'));
+    expect((await stanBazy(nowa)).magazyny).toEqual(przed);
+    await nowa.click('#chce-zapisz');
+    await expect(nowa.locator('#chce-lista li b')).toHaveText(['Szary Zając 2020']);
+    const po = (await stanBazy(nowa)).magazyny;
+    expect(po.chce.map((p) => [p.id, p.utworzono])).toEqual(przed.chce.map((p) => [p.id, p.utworzono]));
+    expect(po.zdjecia.map((z) => z.id)).toEqual([przed.chce[0].id]);
+    expect(po.zdjecia).not.toEqual(przed.zdjecia);
+    await expect.poll(() => rekordy(nowa)).toEqual([]);
+  });
+
+  test('po powrocie z zamkniętego aparatu bez zmian „Anuluj” nie pyta', async ({ page, bledy }) => {
+    await dodajDoSprobowania(page, 'Szary Zając', '', await etykieta(page));
+    await edytujPozycje(page, 'Szary Zając');
+    await Promise.all([page.waitForEvent('filechooser'), page.click('#chce-foto-przycisk')]);
+    await expect.poll(async () => (await szkicChce(page)).edycja).toBe(true);
+    const nowa = await otworzPonownie(page, bledy);
+    await expect(nowa.locator('#tytul-chce')).toHaveText('Edycja');
+    await widacObraz(nowa.locator('#chce-foto-podglad'));
+    await nowa.click('#chce-anuluj');
+    await expect(nowa.locator('#ekran-lista')).toBeVisible();
+    await expect.poll(() => rekordy(nowa)).toEqual([]);
+  });
+
+  for (const [opis, przygotuj] of [
+    ['już zapisanej', async (strona) => { await strona.fill('#chce-notatka', 'zapisana'); await strona.click('#chce-zapisz'); }],
+    ['usuniętej', async (strona) => { await strona.click('#chce-usun'); await strona.click('#chce-usun-tak'); }],
+  ]) {
+    test(`szkic pozycji ${opis} tuż przed zamknięciem nie wraca`, async ({ page, bledy }) => {
+      await dodajDoSprobowania(page, 'Szary Zając');
+      await edytujPozycje(page, 'Szary Zając');
+      await page.fill('#chce-nazwa', 'w trakcie');
+      await expect.poll(async () => (await szkicChce(page)).nazwa).toBe('w trakcie');
+      const szkic = await szkicChce(page);
+      await przygotuj(page);
+      await expect(page.locator('#ekran-lista')).toBeVisible();
+      await page.evaluate((s) => Szkic.chce.zapisz(s, null), szkic);  // zamknięcie wyprzedziło usunięcie szkicu
+      const przed = (await stanBazy(page)).magazyny;
+      const nowa = await otworzPonownie(page, bledy);
+      await expect(nowa.locator('#ekran-lista')).toBeVisible();
+      await expect.poll(() => rekordy(nowa)).toEqual([]);
+      expect((await stanBazy(nowa)).magazyny).toEqual(przed);
+    });
+  }
 });

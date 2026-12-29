@@ -310,7 +310,7 @@ function pokazSzczegoly() {
   if (foto.src) URL.revokeObjectURL(foto.src);
   foto.removeAttribute('src');
   const obraz = zdjecie || wino.miniatura;
-  foto.hidden = !obraz;
+  $('s-powieksz').hidden = !obraz;
   $('s-bez-zdjecia').hidden = Boolean(obraz);
   if (obraz) {
     foto.src = URL.createObjectURL(new Blob([obraz.dane], { type: obraz.typ }));
@@ -656,14 +656,20 @@ function pokazRocznik() {
 
 /* ---------- „To wino już masz” (A7) ---------- */
 
+// Od 3 znaków, najwyżej 3 wyniki. bez: numer otwartego wpisu albo pozycji.
+function podobne(nazwa, wsrod, bez) {
+  const fraza = uprosc(nazwa.trim());
+  return fraza.length < 3 ? [] : wsrod.filter((w) => w.id !== bez && uprosc(w.nazwa).includes(fraza)).slice(0, 3);
+}
+
+const wierszPodpowiedzi = (w, akcja) => wierszWina(
+  w, w.nazwa + (w.rocznik ? ' ' + w.rocznik : ''), `${dataPL(w.data)} · ${liczba(w.ocena)} ★`, '›', akcja,
+);
+
 function pokazMasz() {
-  const fraza = uprosc($('nazwa').value.trim());
-  const pasujace = fraza.length < 3 ? []
-    : karty.map((k) => k.wino).filter((w) => w.id !== wpis.id && uprosc(w.nazwa).includes(fraza)).slice(0, 3);
+  const pasujace = podobne($('nazwa').value, karty.map((k) => k.wino), wpis.id);
   $('masz').hidden = !pasujace.length;
-  $('masz-lista').replaceChildren(...pasujace.map((w) => wierszWina(
-    w, w.nazwa + (w.rocznik ? ' ' + w.rocznik : ''), `${dataPL(w.data)} · ${liczba(w.ocena)} ★`, '›', () => otworzZMasz(w.id),
-  )));
+  $('masz-lista').replaceChildren(...pasujace.map((w) => wierszPodpowiedzi(w, () => otworzZMasz(w.id))));
 }
 
 function otworzZMasz(id) {
@@ -1000,6 +1006,7 @@ function wrocDoEdycji() {
 
 window.addEventListener('popstate', (e) => {
   const cel = (e.state && e.state.e) || 'lista';
+  if (zdjecieWstecz(cel)) return;
   if (kopiaWstecz(cel)) return;
   if (chceWstecz(cel)) return;
   if (wybierane) {
@@ -1222,6 +1229,9 @@ async function start() {
   $('s-edytuj').addEventListener('click', () => otworzFormularz({ edytowany: ogladany }));
   $('s-ponownie').addEventListener('click', () => { if (ekran === 'szczegoly' && !usuwa) otworzFormularz({ ponownie: ogladany }); });
   $('s-usun').addEventListener('click', pytajOUsuniecie);
+  $('s-powieksz').addEventListener('click', () => {
+    if (ekran === 'szczegoly' && !usuwa) otworzZdjecie(ogladany.wino.nazwa, ogladany.zdjecie || ogladany.wino.miniatura, $('s-powieksz'));
+  });
   $('s-lens').addEventListener('click', () => szukajPoZdjeciu(ogladany.zdjecie || ogladany.wino.miniatura));
   $('form-lens').addEventListener('click', () => {
     zapiszSzkic(true);  // telefon może zamknąć aplikację, gdy właściciel jest w Google
@@ -1233,11 +1243,18 @@ async function start() {
   $('form').addEventListener('submit', zapisz);
   // To samo pytanie „Odrzucić zmiany?” dla wpisu i dla nowej pozycji na liście.
   $('odrzuc-tak').addEventListener('click', () => {
-    if (ekran === 'chce-dodaj') zamknijDodawanieChce();
+    if (ekran === 'chce-dodaj') {
+      if (doOtwarciaChce) przejdzZChce();
+      else zamknijDodawanieChce();
+    }
     else if (doOtwarcia) przejdzDoWpisu();
     else zamknijFormularz();
   });
-  $('odrzuc-nie').addEventListener('click', () => (ekran === 'chce-dodaj' ? ($('odrzuc').hidden = true) : wrocDoEdycji()));
+  $('odrzuc-nie').addEventListener('click', () => {
+    if (ekran !== 'chce-dodaj') { wrocDoEdycji(); return; }
+    doOtwarciaChce = null;
+    $('odrzuc').hidden = true;
+  });
 
   for (const [przycisk, pole] of [['foto-przycisk', 'aparat'], ['foto-galeria', 'foto']]) {
     $(przycisk).addEventListener('click', () => { zapiszSzkic(true); $(pole).click(); });
@@ -1268,7 +1285,7 @@ async function start() {
   }
   // Enter w polu nie zapisuje wpisu przez przypadek, tylko chowa klawiaturę.
   document.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter' && e.target.matches('input')) { e.preventDefault(); e.target.blur(); }
+    if (e.key === 'Enter' && e.target.matches('input, #chce-nazwa')) { e.preventDefault(); e.target.blur(); }
   });
 
   document.querySelectorAll('.otworz').forEach((p) => {
@@ -1288,6 +1305,7 @@ async function start() {
   przygotujKopie();
   przygotujChce();
   przygotujOpis();
+  przygotujZdjecie();
   // Offline. Nowa wersja włącza się po całkowitym zamknięciu i ponownym otwarciu.
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch((blad) => console.error(blad));
 

@@ -114,6 +114,7 @@ const Kopia = (() => {
           ile.chce++;
           wymagaj(typeof dane.id === 'string' && dane.id && napis(dane.nazwa).trim() && typeof dane.utworzono === 'string');
           const pozycja = { id: dane.id, nazwa: dane.nazwa, notatka: napis(dane.notatka), utworzono: dane.utworzono };
+          if (typeof dane.zmieniono === 'string') pozycja.zmieniono = dane.zmieniono;  // od v2.0, tylko po edycji
           if (dane.zdjecieId) {
             wymagaj(dane.zdjecieId === dane.id);
             pozycja.zdjecieId = dane.id;
@@ -170,6 +171,13 @@ const Kopia = (() => {
     return inne;
   }
 
+  // Pozycja „Chcę spróbować”. Daty nie są różnicą, więc starsze pozycje bez daty zmiany są takie same.
+  function rozniceChce(stara, nowa) {
+    const inne = ['nazwa', 'notatka'].filter((p) => porownywalne(stara.wino[p]) !== porownywalne(nowa.wino[p]));
+    if (!teSameBajty(stara.zdjecie, nowa.zdjecie)) inne.push('zdjecie');
+    return inne;
+  }
+
   // Dzieli zawartość kopii na: nowe, identyczne i różniące się.
   async function porownaj(kopia) {
     const [wina, zdjecia, wlasne, chce] = await Promise.all([Baza.wina(), Baza.zdjecia(), Baza.wlasne(), Baza.chce()]);
@@ -177,22 +185,25 @@ const Kopia = (() => {
     const obecne = new Map(wina.map((w) => [w.id, { wino: w, zdjecie: w.zdjecieId ? obecneZdjecia.get(w.zdjecieId) : null }]));
 
     const wynik = { nowe: [], rozne: [], pominiete: 0, wlasne: [], chce: [], zdjeciaChce: [] };
-    // Pozycji z listy nie da się edytować, więc ten sam numer to ta sama pozycja.
-    // Jedyna możliwa różnica: zdjęcie jest tylko w kopii. Wtedy je dodajemy.
-    const naLiscie = new Map(chce.map((p) => [p.id, p]));
-    for (const { pozycja, zdjecie } of kopia.chce) {
-      const obecna = naLiscie.get(pozycja.id);
-      if (!obecna) wynik.chce.push({ pozycja, zdjecie });
-      else if (zdjecie && !obecna.zdjecieId) {
-        wynik.zdjeciaChce.push({ pozycja: { ...obecna, zdjecieId: pozycja.zdjecieId, miniatura: pozycja.miniatura }, zdjecie });
-      }
-    }
     for (const wpis of kopia.wpisy) {
       const stary = obecne.get(wpis.wino.id);
       if (!stary) { wynik.nowe.push(wpis); continue; }
       const pola = roznice(stary, wpis);
       if (pola.length) wynik.rozne.push({ stary, nowy: wpis, pola });
       else wynik.pominiete++;
+    }
+
+    const naLiscie = new Map(chce.map((p) => [p.id, p]));
+    for (const { pozycja, zdjecie } of kopia.chce) {
+      const obecna = naLiscie.get(pozycja.id);
+      if (!obecna) { wynik.chce.push({ pozycja, zdjecie }); continue; }
+      const stary = { wino: obecna, zdjecie: (obecna.zdjecieId && obecneZdjecia.get(obecna.zdjecieId)) || null };
+      const nowy = { wino: pozycja, zdjecie };
+      const pola = rozniceChce(stary, nowy);
+      // Jedyna różnica to zdjęcie, którego nie ma w telefonie: dodajemy je bez pytania (48.11).
+      if (pola.length === 1 && pola[0] === 'zdjecie' && !stary.zdjecie) {
+        wynik.zdjeciaChce.push({ pozycja: { ...obecna, zdjecieId: pozycja.zdjecieId, miniatura: pozycja.miniatura }, zdjecie });
+      } else if (pola.length) wynik.rozne.push({ stary, nowy, pola, zListy: true });
     }
 
     // Własna pozycja o tej samej nazwie nie pojawia się na liście drugi raz.
@@ -286,7 +297,8 @@ function czasKopii() {
 
 function pokazPasekKopii() {
   const od = czasKopii();
-  const ile = karty.filter(({ wino }) => (wino.zmieniono || wino.utworzono) > od).length;
+  // Wina i „Chcę spróbować” razem. Pozycja bez daty zmiany liczy się od dodania.
+  const ile = [...karty.map((k) => k.wino), ...pozycjeChce].filter((w) => (w.zmieniono || w.utworzono) > od).length;
   const wpisy = ile % 10 >= 2 && ile % 10 <= 4 && !(ile % 100 >= 12 && ile % 100 <= 14) ? 'wpisy' : 'wpisów';
   $('pasek-ile').textContent = `${ile} ${wpisy} bez kopii.`;
   $('pasek-kopii').hidden = pasekZamkniety || ile < ILE_BEZ_KOPII;
@@ -345,10 +357,10 @@ async function zapiszKopie() {
   }
 }
 
-function opisWartosci(pole, strona) {
+function opisWartosci(pole, strona, zListy) {
   if (pole === 'zdjecie') {
-    if (!strona.wino.miniatura) return element('span', '', 'brak');
-    const img = element('img', 'miniatura');
+    if (!strona.wino.miniatura) return element('span', '', zListy ? 'Bez zdjęcia' : 'brak');
+    const img = element('img', zListy ? 'miniatura z-listy' : 'miniatura');
     const adres = URL.createObjectURL(new Blob([strona.wino.miniatura.dane], { type: strona.wino.miniatura.typ }));
     adresyPowtorki.push(adres);
     img.src = adres;
@@ -364,11 +376,11 @@ function opisWartosci(pole, strona) {
 }
 
 // Pokazuje jedną powtórkę. Zwraca 'pomin', 'zastap' albo null (przerwano).
-function zapytaj({ stary, nowy, pola }, numer, razem) {
+function zapytaj({ stary, nowy, pola, zListy }, numer, razem) {
   adresyPowtorki.forEach((a) => URL.revokeObjectURL(a));
   adresyPowtorki = [];
-  $('licznik').textContent = `Powtórka ${numer} z ${razem}`;
-  $('tytul-powtorki').textContent = `${stary.wino.nazwa}, ${dataPL(stary.wino.data)}`;
+  $('licznik').textContent = `Powtórka ${numer} z ${razem}` + (zListy ? ' · Chcę spróbować' : '');
+  $('tytul-powtorki').textContent = zListy ? stary.wino.nazwa : `${stary.wino.nazwa}, ${dataPL(stary.wino.data)}`;
 
   const slowa = pola.map((p) => (NAZWY_POL[p] || p).toLowerCase());
   const ostatnie = slowa.pop();
@@ -378,7 +390,7 @@ function zapytaj({ stary, nowy, pola }, numer, razem) {
     karta.append(element('h2', '', NAZWY_POL[pole] || pole));
     for (const [gdzie, strona] of [['W aplikacji', stary], ['W kopii', nowy]]) {
       const wiersz = element('div', 'wiersz');
-      wiersz.append(element('span', '', gdzie), opisWartosci(pole, strona));
+      wiersz.append(element('span', '', gdzie), opisWartosci(pole, strona, zListy));
       karta.append(wiersz);
     }
     return karta;
@@ -408,6 +420,7 @@ async function wczytajZPliku() {
     if (ekran !== 'ustawienia') return;  // wyjście „wstecz” w trakcie czytania
 
     const zastapione = [];
+    const chceZastapione = [];
     let pominiete = wynik.pominiete;
     if (wynik.rozne.length) {
       pokaz('powtorka');
@@ -415,7 +428,9 @@ async function wczytajZPliku() {
       for (const [i, powtorka] of wynik.rozne.entries()) {
         const co = await zapytaj(powtorka, i + 1, wynik.rozne.length);
         if (!co) { komunikatKopii('Przerwano. Nic się nie zmieniło.'); return; }
-        if (co === 'zastap') zastapione.push(powtorka.nowy);
+        if (powtorka.zListy) {
+          if (co === 'zastap') chceZastapione.push({ pozycja: powtorka.nowy.wino, zdjecie: powtorka.nowy.zdjecie });
+        } else if (co === 'zastap') zastapione.push(powtorka.nowy);
         else pominiete++;
       }
       pokaz('ustawienia');
@@ -423,14 +438,15 @@ async function wczytajZPliku() {
       komunikatKopii('Zapisuję…');
     }
 
-    await Baza.scal({ nowe: wynik.nowe, zastapione, wlasne: wynik.wlasne, chce: [...wynik.chce, ...wynik.zdjeciaChce] });
+    await Baza.scal({ nowe: wynik.nowe, zastapione, wlasne: wynik.wlasne, chce: [...wynik.chce, ...wynik.zdjeciaChce], chceZastapione });
     if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
     wlasne = await Baza.wlasne();
     await pokazListe();
     await pokazChce();
     const naListe = wynik.chce.length ? ` Na listę „Chcę spróbować”: ${wynik.chce.length}.` : '';
+    const zmienione = chceZastapione.length ? ` Zastąpione na liście „Chcę spróbować”: ${chceZastapione.length}.` : '';
     const zdjecia = wynik.zdjeciaChce.length ? ` Dodane zdjęcia na liście „Chcę spróbować”: ${wynik.zdjeciaChce.length}.` : '';
-    komunikatKopii(`Wczytano kopię. Dodane: ${wynik.nowe.length}. Zastąpione: ${zastapione.length}. Pominięte: ${pominiete}.${naListe}${zdjecia}`);
+    komunikatKopii(`Wczytano kopię. Dodane: ${wynik.nowe.length}. Zastąpione: ${zastapione.length}. Pominięte: ${pominiete}.${naListe}${zmienione}${zdjecia}`);
   } catch (blad) {
     console.error(blad);
     const powod = blad instanceof Kopia.ZlyPlik ? blad.message

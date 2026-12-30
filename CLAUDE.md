@@ -64,6 +64,9 @@ Pierwszeństwo przy sprzeczności: decyzja właściciela, potem specyfikacja, po
 
 - Uruchomienie wszystkich: `npm test`. Jeden plik: `npx playwright test 5-`. Pierwszy raz: `npm ci`, potem `npm run test:instalacja` (przeglądarka do testów).
 - Gdy przeglądarka jest już w systemie, a nie da się jej pobrać, podaj ścieżkę w zmiennej `PRZEGLADARKA_TESTOW`.
+- **Szybciej w środowisku Claude (2 rdzenie):** podaj w tej zmiennej `chrome-headless-shell`, a nie pełne `chrome`, i uruchom `npx playwright test --workers=8`. Pełny zestaw (494 testy) trwał tak 6,4 min zamiast ok. 11,5. Ścieżkę znajdziesz przez `find /opt/pw-browsers/chromium_headless_shell-* -name chrome-headless-shell -type f`. Polecenie dłuższe niż 10 minut jest przerywane.
+- **Kiedy co uruchamiać:** przed zmianami nic, jeśli poprzednia wersja jest sprawdzona, a kod w repozytorium się od niej nie różni. W trakcie pracy tylko pliki dla zmienianych części. Na końcu raz pełny zestaw, zawsze przed oddaniem paczki i po ostatniej zmianie w kodzie.
+- Test, który przy 8 naraz przekroczy limit czasu, uruchom osobno. Gdy wtedy przejdzie, to obciążenie, ale napisz o tym właścicielowi. Inny czerwony wynik to błąd do wyjaśnienia.
 - Playwright to jedyna zależność i służy tylko do testów. Aplikacja nadal nie ma zależności.
 - `testy/dane` powstało prawdziwym kodem v1.3, v1.5, v1.6, v1.8, v1.9, v2.0, v2.1, v2.3 i v2.4. Nie poprawiaj tych plików ręcznie. Gdy nowa wersja zmienia dane, dodaj dane z poprzedniej: `node testy/przygotuj-dane.js v[numer]`, i dopisz ją do pętli w `1-aktualizacja.spec.js` i `2-kopia.spec.js`.
 - `0-powrot.spec.js` uruchamia prawdziwą v1.9, v2.0, v2.1, v2.2, v2.3 i v2.4 z historii repozytorium: aktualizacja, powrót i kopie w obie strony. Od v2.0 także z butelkami, a dla v2.1 z poprawionymi pozycjami i usuniętymi zdjęciami, a dla v2.3 z nowymi polami i szkicami, a dla v2.4 z powtórzonym regionem i szkicem „Otwieram”. Potrzebuje pełnej historii (`git log`).
